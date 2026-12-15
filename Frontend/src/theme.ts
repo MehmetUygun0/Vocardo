@@ -1,0 +1,73 @@
+export const colors = {
+  background: '#f0f0c9',
+  card: '#e3e2b5',
+  accent: '#2563eb',
+  accentDark: '#1d4ed8',
+  textPrimary: '#262415',
+  textSecondary: '#5c5942',
+  border: '#cfcda0',
+  danger: '#b91c1c',
+  success: '#16a34a',
+  inputBackground: '#eae9be',
+};
+
+const appThemes = {
+  light: {
+    background: '#f0f0c9',
+    surface: '#e3e2b5',
+    surfaceAlt: '#eae9be',
+    surfaceSoft: '#d8d7a6',
+    border: '#cfcda0',
+    divider: '#d6d4a8',
+    text: '#262415',
+    textSoft: '#3b3822',
+    muted: '#5c5942',
+    subtle: '#7a775d',
+    accent: '#2563eb',
+    accentStrong: '#1d4ed8',
+    accentSoft: '#d5dfea',
+    accentMuted: '#bfdbfe',
+    success: '#16a34a',
+    successSoft: '#d9ecc9',
+    danger: '#dc2626',
+    dangerSoft: '#f6d5c8',
+    warning: '#f59e0b',
+    warningSoft: '#f3e5b8',
+    overlay: 'rgba(38, 36, 21, 0.38)',
+    shadow: '#8c8968',
+    input: '#eae9be',
+    disabled: '#e9e8c3',
+  },
+  dark: {
+    background: '#0f172a',
+    surface: '#111827',
+    surfaceAlt: '#182235',
+    surfaceSoft: '#1e293b',
+    border: '#334155',
+    divider: '#263449',
+    text: '#f8fafc',
+    textSoft: '#e2e8f0',
+    muted: '#cbd5e1',
+    subtle: '#94a3b8',
+    accent: '#60a5fa',
+    accentStrong: '#3b82f6',
+    accentSoft: '#172554',
+    accentMuted: '#93c5fd',
+    success: '#4ade80',
+    successSoft: '#14532d',
+    danger: '#f87171',
+    dangerSoft: '#450a0a',
+    warning: '#fbbf24',
+    warningSoft: '#451a03',
+    overlay: 'rgba(2, 6, 23, 0.68)',
+    shadow: '#020617',
+    input: '#0b1220',
+    disabled: '#1e293b',
+  },
+} as const;
+
+export type AppTheme = (typeof appThemes)[keyof typeof appThemes];
+
+export function getAppTheme(isDarkMode: boolean): AppTheme {
+  return isDarkMode ? appThemes.dark : appThemes.light;
+}

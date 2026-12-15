@@ -15,11 +15,12 @@ Backend/publish/
 !*.example
 appsettings.Local.json
 
-# Frontend (excluded from repository for now)
-Frontend/
+# Frontend dependencies, build output, and local EAS config
 Frontend/node_modules/
 Frontend/.expo/
 Frontend/dist/
+Frontend/web-build/
+Frontend/eas.json
 
 # Local PostgreSQL backups may contain private application data
 Backend/db-backup/

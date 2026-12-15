@@ -4,6 +4,52 @@
 
 **Vocardo**, günlük kelime çalışması, pratik ve okuma egzersizleri, CEFR tabanlı kelime kütüphanesi, Wordle ve yapay zekâ destekli Word Chain hikâyeleri sunan bir İngilizce kelime öğrenme uygulamasıdır.
 
+## Uygulama Önizlemesi
+
+### Etkileşimli Akışlar
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <strong>Kurulum &amp; Kişiselleştirme</strong><br /><br />
+      <img src="docs/media/onboarding.gif" alt="Vocardo Kurulum Akışı" width="240" /><br />
+      <sub>4 adımlı kurulum: CEFR seviyesi, günlük hedef ve tema</sub>
+    </td>
+    <td align="center" width="33%">
+      <strong>Günlük Kelime Kartları</strong><br /><br />
+      <img src="docs/media/daily-cards.gif" alt="Vocardo Günlük Kelime Kartları" width="240" /><br />
+      <sub>Sağa/sola kaydırma, sesli telaffuz ve örnek cümleler</sub>
+    </td>
+    <td align="center" width="33%">
+      <strong>Okuma Pratiği</strong><br /><br />
+      <img src="docs/media/reading-practice.gif" alt="Vocardo Okuma Pratiği" width="240" /><br />
+      <sub>Dokunarak Türkçe çeviriyi açma ve zorluk değerlendirme</sub>
+    </td>
+  </tr>
+</table>
+
+### Öne Çıkan Ekranlar
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <strong>Giriş Ekranı</strong><br /><br />
+      <img src="docs/media/login.png" alt="Vocardo Giriş Ekranı" width="240" /><br />
+      <sub>Kullanıcı adı/şifre ve Google ile Giriş</sub>
+    </td>
+    <td align="center" width="33%">
+      <strong>CEFR Kelime Kütüphanesi</strong><br /><br />
+      <img src="docs/media/library-words.png" alt="Vocardo CEFR Kelime Kütüphanesi" width="240" /><br />
+      <sub>A1–C1 seviyelerinde 5.300+ kelime, hikâye ve cümle sekmesi</sub>
+    </td>
+    <td align="center" width="33%">
+      <strong>Örnek Cümle Arşivi</strong><br /><br />
+      <img src="docs/media/library-sentences.png" alt="Vocardo Örnek Cümle Arşivi" width="240" /><br />
+      <sub>Sesli telaffuzlu 473.000+ İngilizce–Türkçe örnek cümle</sub>
+    </td>
+  </tr>
+</table>
+
 ## Ana Bileşenler
 
 | Bileşen | Dizin | Açıklama |

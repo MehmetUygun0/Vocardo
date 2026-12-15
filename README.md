@@ -4,6 +4,52 @@
 
 **Vocardo** is an English vocabulary learning application with daily word study, spaced practice, reading exercises, a CEFR-based word library, Wordle, and AI-generated Word Chain stories.
 
+## App Preview
+
+### Interactive Flows
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <strong>Onboarding</strong><br /><br />
+      <img src="docs/media/onboarding.gif" alt="Vocardo Onboarding Flow" width="240" /><br />
+      <sub>4-step setup: CEFR level, daily goal &amp; theme</sub>
+    </td>
+    <td align="center" width="33%">
+      <strong>Daily Flashcards</strong><br /><br />
+      <img src="docs/media/daily-cards.gif" alt="Vocardo Daily Flashcards" width="240" /><br />
+      <sub>Swipe right/left with audio &amp; example sentences</sub>
+    </td>
+    <td align="center" width="33%">
+      <strong>Reading Practice</strong><br /><br />
+      <img src="docs/media/reading-practice.gif" alt="Vocardo Reading Practice" width="240" /><br />
+      <sub>Tap-to-reveal Turkish translations &amp; difficulty rating</sub>
+    </td>
+  </tr>
+</table>
+
+### Key Screens
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <strong>Sign In</strong><br /><br />
+      <img src="docs/media/login.png" alt="Vocardo Sign In Screen" width="240" /><br />
+      <sub>Username/password &amp; Google Sign-In</sub>
+    </td>
+    <td align="center" width="33%">
+      <strong>CEFR Word Library</strong><br /><br />
+      <img src="docs/media/library-words.png" alt="Vocardo CEFR Word Library" width="240" /><br />
+      <sub>5,300+ curated words across A1–C1 levels</sub>
+    </td>
+    <td align="center" width="33%">
+      <strong>Sentence Archive</strong><br /><br />
+      <img src="docs/media/library-sentences.png" alt="Vocardo Sentence Archive" width="240" /><br />
+      <sub>473,000+ English–Turkish example sentences with audio</sub>
+    </td>
+  </tr>
+</table>
+
 ## Main Components
 
 | Component | Path | Description |
