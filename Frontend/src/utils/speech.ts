@@ -11,7 +11,7 @@ let lastSpokenKey: string | null = null;
 let lastSpokenWasSlow = false;
 
 function normalizeLanguage(language: string): string {
-  return language.trim().replace(/_/g, '-').toLowerCase();
+  return language.trim().replaceAll('_', '-').toLowerCase();
 }
 
 function scoreLanguageMatch(voiceLang: string, target: string, targetBase: string): number {
@@ -63,13 +63,11 @@ function scoreVoice(voice: Speech.Voice, targetLanguage: string): number {
 }
 
 async function fetchAvailableVoices(): Promise<Speech.Voice[]> {
-  if (!pendingVoicesRequest) {
-    pendingVoicesRequest = Speech.getAvailableVoicesAsync()
-      .catch(() => [] as Speech.Voice[])
-      .finally(() => {
-        pendingVoicesRequest = null;
-      });
-  }
+  pendingVoicesRequest ??= Speech.getAvailableVoicesAsync()
+    .catch(() => [] as Speech.Voice[])
+    .finally(() => {
+      pendingVoicesRequest = null;
+    });
 
   return pendingVoicesRequest;
 }

@@ -37,7 +37,7 @@ export async function readWordChainUsageInfo(userName: string): Promise<WordChai
     null
   );
 
-  if (!parsedValue || parsedValue.date !== todayKey) {
+  if (parsedValue?.date !== todayKey) {
     return {
       date: todayKey,
       count: 0,
