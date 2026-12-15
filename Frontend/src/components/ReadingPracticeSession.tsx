@@ -62,7 +62,7 @@ function ReadingEmptyState({
   onOpenPremium,
   onBack,
   premiumModal,
-}: ReadingEmptyStateProps) {
+}: Readonly<ReadingEmptyStateProps>) {
   if (isDailyLimitReached) {
     return (
       <View style={[styles.centerState, { backgroundColor: theme.background }]}>
@@ -163,7 +163,7 @@ function ReadingCompletedState({
   onStartNewDeck,
   onBack,
   premiumModal,
-}: ReadingCompletedStateProps) {
+}: Readonly<ReadingCompletedStateProps>) {
   return (
     <View style={[styles.centerState, { backgroundColor: theme.background }]}>
       <View
@@ -284,7 +284,7 @@ export function ReadingPracticeSession({
   onActivitySaved,
   onLevelChanged,
   onUsageChange,
-}: ReadingPracticeSessionProps) {
+}: Readonly<ReadingPracticeSessionProps>) {
   const insets = useSafeAreaInsets();
   const theme = useMemo(() => getAppTheme(isDarkMode), [isDarkMode]);
   const fontMultiplier = FONT_SCALE_MULTIPLIERS[fontScale];

@@ -21,7 +21,7 @@ export function PremiumNoticeModal({
   confirmLabel = 'Tamam',
   theme,
   onClose,
-}: PremiumNoticeModalProps) {
+}: Readonly<PremiumNoticeModalProps>) {
   const insets = useSafeAreaInsets();
 
   return (

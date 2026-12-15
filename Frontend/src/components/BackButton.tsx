@@ -15,7 +15,7 @@ export function BackButton({
   isDarkMode = false,
   label = 'Geri',
   tintColor,
-}: BackButtonProps) {
+}: Readonly<BackButtonProps>) {
   const theme = getAppTheme(isDarkMode);
   const color = tintColor ?? theme.accent;
 

@@ -68,7 +68,7 @@ export function PrivacyPolicyModal({
   onClose,
   isDarkMode = false,
   fontScale = 'normal',
-}: PrivacyPolicyModalProps) {
+}: Readonly<PrivacyPolicyModalProps>) {
   const insets = useSafeAreaInsets();
   const colors = useMemo(() => getAppTheme(isDarkMode), [isDarkMode]);
   const fontMultiplier = FONT_SCALE_MULTIPLIERS[fontScale];

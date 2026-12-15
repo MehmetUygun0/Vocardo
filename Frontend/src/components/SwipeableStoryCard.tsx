@@ -35,7 +35,7 @@ export function SwipeableStoryCard({
   fontMultiplier,
   onPress,
   onSwipeDelete,
-}: SwipeableStoryCardProps) {
+}: Readonly<SwipeableStoryCardProps>) {
   const [translateX] = useState(() => new Animated.Value(0));
 
   const resetPosition = useCallback(() => {

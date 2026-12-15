@@ -47,7 +47,7 @@ type ThemeOptionCardProps = {
   onSelect: () => void;
 };
 
-function ThemeOptionCard({ isDarkOption, isSelected, theme, onSelect }: ThemeOptionCardProps) {
+function ThemeOptionCard({ isDarkOption, isSelected, theme, onSelect }: Readonly<ThemeOptionCardProps>) {
   return (
     <Pressable
       style={[
@@ -160,7 +160,7 @@ export function OnboardingWelcomeScreen({
   accessToken,
   userName,
   onComplete,
-}: OnboardingWelcomeScreenProps) {
+}: Readonly<OnboardingWelcomeScreenProps>) {
   const insets = useSafeAreaInsets();
   const { width: pageWidth } = useWindowDimensions();
   const pagerRef = useRef<ComponentRef<typeof ScrollView>>(null);

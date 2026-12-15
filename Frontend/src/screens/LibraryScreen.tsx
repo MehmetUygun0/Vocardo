@@ -80,7 +80,7 @@ type AnimatedParagraphCardProps = {
   fontMultiplier: number;
 };
 
-function AnimatedParagraphCard({ story, theme, fontMultiplier }: AnimatedParagraphCardProps) {
+function AnimatedParagraphCard({ story, theme, fontMultiplier }: Readonly<AnimatedParagraphCardProps>) {
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -141,7 +141,7 @@ function AnimatedSentenceRow({
   theme,
   fontMultiplier,
   onSpeak,
-}: AnimatedSentenceRowProps) {
+}: Readonly<AnimatedSentenceRowProps>) {
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -282,7 +282,7 @@ function LibraryLevelAccordionBody({
   theme,
   onRetry,
   onOpenPremium,
-}: LibraryLevelAccordionBodyProps) {
+}: Readonly<LibraryLevelAccordionBodyProps>) {
   const lockedRemainingCount = levelData
     ? Math.max(0, levelData.totalWordsInLevel - levelData.words.length)
     : 0;
@@ -310,7 +310,7 @@ function LibraryLevelAccordionBody({
         </View>
       ) : null}
 
-      {!levelError && levelData && levelData.words.length === 0 ? (
+      {!levelError && levelData?.words.length === 0 ? (
         <View style={styles.levelStateBox}>
           <Text style={[styles.levelStateText, { color: theme.muted }]}>
             Bu seviyede henüz kelime bulunmuyor.
@@ -430,7 +430,7 @@ function LibraryStoriesList({
   fontMultiplier,
   onSelectStory,
   onRequestDelete,
-}: LibraryStoriesListProps) {
+}: Readonly<LibraryStoriesListProps>) {
   if (historyLoading) {
     return (
       <View style={styles.historyList}>
@@ -515,7 +515,7 @@ function LibrarySentencesSection({
   onRetry,
   onToggleSection,
   onOpenReadingPractice,
-}: LibrarySentencesSectionProps) {
+}: Readonly<LibrarySentencesSectionProps>) {
   if (sentencesLoading && !sentenceSamples) {
     return (
       <View style={styles.sentencesContainer}>
@@ -579,7 +579,7 @@ function LibrarySentencesSection({
       {sentenceSamples.sections.map((section, sectionIndex) => {
         const isSectionExpanded = Boolean(expandedSentenceSections[section.key]);
         const firstSentence = section.sentences[0];
-        const lastSentence = section.sentences[section.sentences.length - 1];
+        const lastSentence = section.sentences.at(-1);
         const rangeLabel =
           firstSentence && lastSentence
             ? `${firstSentence.id.toLocaleString('tr-TR')}-${lastSentence.id.toLocaleString('tr-TR')}`
@@ -727,7 +727,7 @@ function LibraryStoryDetailContent({
   fontMultiplier,
   onClose,
   onToggleSplit,
-}: LibraryStoryDetailContentProps) {
+}: Readonly<LibraryStoryDetailContentProps>) {
   return (
     <>
       <View
@@ -810,7 +810,7 @@ export function LibraryScreen({
   historyRefreshToken = 0,
   onConsumeFocusedStory,
   onOpenReadingPractice,
-}: LibraryScreenProps) {
+}: Readonly<LibraryScreenProps>) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
   const mainScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);

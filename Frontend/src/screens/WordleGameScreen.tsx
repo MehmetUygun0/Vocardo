@@ -44,10 +44,10 @@ const statePriority: Record<LetterState, number> = {
 function toAsciiUpper(value: string): string {
   return value
     .trim()
-    .replace(/\u0130/g, 'I')
-    .replace(/\u0131/g, 'I')
-    .replace(/\u0307/g, '')
-    .replace(/i/g, 'I')
+    .replaceAll('\u0130', 'I')
+    .replaceAll('\u0131', 'I')
+    .replaceAll('\u0307', '')
+    .replaceAll('i', 'I')
     .toUpperCase();
 }
 
@@ -56,7 +56,7 @@ function evaluateGuess(guess: string, answer: string): EvaluatedLetter[] {
   const answerChars = Array.from(toAsciiUpper(answer));
   const length = answerChars.length;
 
-  const states: LetterState[] = Array(length).fill('absent');
+  const states: LetterState[] = new Array<LetterState>(length).fill('absent');
   const remainingCounts: Record<string, number> = {};
 
   // 1. Geçiş: Doğru konumdaki (yeşil / correct) harfleri işaretle, kalan harfleri say
@@ -198,7 +198,7 @@ function WordleKeyboard({
   keyboardLetterStates,
   isRowReadyToSubmit,
   onKeyPress,
-}: WordleKeyboardProps) {
+}: Readonly<WordleKeyboardProps>) {
   return (
     <View style={styles.keyboardWrap}>
       {KEYBOARD_ROWS.map((row, rowIndex) => (
@@ -235,31 +235,46 @@ function WordleKeyboard({
   );
 }
 
+type BoardRow = {
+  id: string;
+  cells: BoardCell[];
+};
+
 function buildWordleRows(
   wordLength: number,
   evaluations: EvaluatedLetter[][],
   guessesCount: number,
   currentGuess: string
-): BoardCell[][] {
+): BoardRow[] {
   if (!wordLength) {
     return [];
   }
 
   return Array.from({ length: MAX_ATTEMPTS }, (_, rowIndex) => {
+    const id = `attempt-row-${rowIndex + 1}`;
     const evaluatedRow = evaluations[rowIndex];
-    if (evaluatedRow && evaluatedRow.length === wordLength) {
-      return evaluatedRow.map((item) => ({ letter: item.letter, state: item.state }));
+    if (evaluatedRow?.length === wordLength) {
+      return {
+        id,
+        cells: evaluatedRow.map((item) => ({ letter: item.letter, state: item.state })),
+      };
     }
 
     if (rowIndex === guessesCount) {
       const activeLetters = Array.from(currentGuess);
-      return Array.from({ length: wordLength }, (_, colIndex) => ({
-        letter: activeLetters[colIndex] ?? '',
-        state: undefined,
-      }));
+      return {
+        id,
+        cells: Array.from({ length: wordLength }, (_, colIndex) => ({
+          letter: activeLetters[colIndex] ?? '',
+          state: undefined,
+        })),
+      };
     }
 
-    return Array.from({ length: wordLength }, () => ({ letter: '', state: undefined }));
+    return {
+      id,
+      cells: Array.from({ length: wordLength }, () => ({ letter: '', state: undefined })),
+    };
   });
 }
 
@@ -283,7 +298,7 @@ function WordleGameOverOverlay({
   onPlayAgain,
   onChangeLength,
   onBack,
-}: WordleGameOverOverlayProps) {
+}: Readonly<WordleGameOverOverlayProps>) {
   return (
     <View style={styles.overlayWrap}>
       <BlurView intensity={32} tint={isDarkMode ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
@@ -343,7 +358,7 @@ function WordleStatusView({
   theme,
   onRetry,
   onChangeLength,
-}: WordleStatusViewProps) {
+}: Readonly<WordleStatusViewProps>) {
   if (loading) {
     return (
       <View style={styles.centerState}>
@@ -375,7 +390,7 @@ function WordleStatusView({
   return null;
 }
 
-export function WordleGameScreen({ accessToken, isDarkMode = false, onBack }: WordleGameScreenProps) {
+export function WordleGameScreen({ accessToken, isDarkMode = false, onBack }: Readonly<WordleGameScreenProps>) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const theme = getAppTheme(isDarkMode);
@@ -534,7 +549,7 @@ export function WordleGameScreen({ accessToken, isDarkMode = false, onBack }: Wo
     };
   }, [answer, error, handleKeyPress, isGameOver, loading]);
 
-  const rows: BoardCell[][] = useMemo(
+  const rows: BoardRow[] = useMemo(
     () => buildWordleRows(wordLength, evaluations, guesses.length, currentGuess),
     [currentGuess, evaluations, guesses.length, wordLength]
   );
@@ -633,8 +648,8 @@ export function WordleGameScreen({ accessToken, isDarkMode = false, onBack }: Wo
             contentContainerStyle={styles.boardWrap}
             showsVerticalScrollIndicator={false}>
             {rows.map((row, rowIndex) => (
-              <View key={`row-${rowIndex}`} style={[styles.boardRow, { gap: boardLayout.cellGap }]}>
-                {row.map((cell, cellIndex) => {
+              <View key={row.id} style={[styles.boardRow, { gap: boardLayout.cellGap }]}>
+                {row.cells.map((cell, cellIndex) => {
                   const hasLetter = cell.letter.length > 0;
                   const isActiveCursor =
                     !isGameOver &&

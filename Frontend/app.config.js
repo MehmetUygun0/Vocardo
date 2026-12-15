@@ -11,7 +11,9 @@ const googlePlugin = iosClientId
     ]
   : null;
 
-module.exports = ({ config }) => ({
-  ...config,
-  plugins: googlePlugin ? [...config.plugins, googlePlugin] : config.plugins,
-});
+module.exports = function createAppConfig({ config }) {
+  return {
+    ...config,
+    plugins: googlePlugin ? [...config.plugins, googlePlugin] : config.plugins,
+  };
+};

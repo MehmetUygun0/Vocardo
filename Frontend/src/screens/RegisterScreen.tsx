@@ -7,9 +7,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import { AuthFormHeader } from '@/src/components/AuthScreenLayout';
+import { AuthPasswordField } from '@/src/components/AuthPasswordField';
 import { PasswordRequirements } from '@/src/components/PasswordRequirements';
 import { PrivacyPolicyModal } from '@/src/components/PrivacyPolicyModal';
 import { AuthMode } from '@/src/types/auth';
@@ -74,78 +74,7 @@ function validateRegisterForm(
   return null;
 }
 
-type RegisterPasswordFieldProps = {
-  label: string;
-  value: string;
-  placeholder: string;
-  isFocused: boolean;
-  isVisible: boolean;
-  toggleShowLabel: string;
-  toggleHideLabel: string;
-  returnKeyType: 'next' | 'done';
-  onChangeText: (value: string) => void;
-  onToggleVisibility: () => void;
-  onFocus: () => void;
-  onBlur: () => void;
-  onSubmitEditing?: () => void;
-  footer?: React.ReactNode;
-};
-
-function RegisterPasswordField({
-  label,
-  value,
-  placeholder,
-  isFocused,
-  isVisible,
-  toggleShowLabel,
-  toggleHideLabel,
-  returnKeyType,
-  onChangeText,
-  onToggleVisibility,
-  onFocus,
-  onBlur,
-  onSubmitEditing,
-  footer,
-}: RegisterPasswordFieldProps) {
-  return (
-    <View style={styles.fieldGroup}>
-      <Text style={[styles.fieldLabel, isFocused ? styles.fieldLabelFocused : null]}>{label}</Text>
-      <View style={[styles.underlineRow, isFocused ? styles.underlineRowFocused : null]}>
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor="#94a3b8"
-          secureTextEntry={!isVisible}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType={returnKeyType}
-          onSubmitEditing={onSubmitEditing}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          style={styles.textInput}
-        />
-        {value.length > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={isVisible ? toggleHideLabel : toggleShowLabel}
-            onPress={onToggleVisibility}
-            style={styles.eyeButton}
-            hitSlop={8}>
-            <Ionicons
-              name={isVisible ? 'eye-off-outline' : 'eye-outline'}
-              size={19}
-              color="#64748b"
-            />
-          </Pressable>
-        ) : null}
-      </View>
-      {footer}
-    </View>
-  );
-}
-
-export function RegisterScreen({ onNavigate, onRegisterSuccess }: RegisterScreenProps) {
+export function RegisterScreen({ onNavigate, onRegisterSuccess }: Readonly<RegisterScreenProps>) {
   const [userName, setUserName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -269,7 +198,7 @@ export function RegisterScreen({ onNavigate, onRegisterSuccess }: RegisterScreen
           </View>
         </View>
 
-        <RegisterPasswordField
+        <AuthPasswordField
           label="Şifre"
           value={password}
           placeholder="Bir şifre oluştur"
@@ -285,7 +214,7 @@ export function RegisterScreen({ onNavigate, onRegisterSuccess }: RegisterScreen
           footer={<PasswordRequirements password={password} />}
         />
 
-        <RegisterPasswordField
+        <AuthPasswordField
           label="Şifre tekrar"
           value={confirmPassword}
           placeholder="Şifreni tekrar gir"

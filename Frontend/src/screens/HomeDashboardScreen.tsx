@@ -123,7 +123,7 @@ function sanitizeAppPreferences(value: Partial<AppPreferences> | null): AppPrefe
   };
 }
 
-export function HomeDashboardScreen({ accessToken, userName, onLogout }: HomeDashboardScreenProps) {
+export function HomeDashboardScreen({ accessToken, userName, onLogout }: Readonly<HomeDashboardScreenProps>) {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<HomeTab>('home');
   const [pillBarWidth, setPillBarWidth] = useState(0);

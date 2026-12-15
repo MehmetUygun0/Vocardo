@@ -12,7 +12,7 @@ export function GoogleSignInButton({
   onPress,
   loading = false,
   disabled = false,
-}: GoogleSignInButtonProps) {
+}: Readonly<GoogleSignInButtonProps>) {
   const isDisabled = loading || disabled;
 
   return (

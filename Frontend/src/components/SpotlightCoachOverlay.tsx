@@ -59,7 +59,7 @@ export function SpotlightCoachOverlay({
   onBack,
   onSkip,
   onTargetPress,
-}: SpotlightCoachOverlayProps) {
+}: Readonly<SpotlightCoachOverlayProps>) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const theme = getAppTheme(isDarkMode);

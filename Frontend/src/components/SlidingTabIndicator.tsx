@@ -19,7 +19,7 @@ export function SlidingTabIndicator({
   backgroundColor,
   borderRadius = 10,
   style,
-}: SlidingTabIndicatorProps) {
+}: Readonly<SlidingTabIndicatorProps>) {
   const clampedIndex = Math.max(0, Math.min(Math.max(0, count - 1), activeIndex));
   const animIndex = useRef(new Animated.Value(clampedIndex)).current;
 

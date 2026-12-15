@@ -10,7 +10,7 @@ type PasswordRequirementsProps = {
 
 const FALLBACK_MAX_HEIGHT = 220;
 
-export function PasswordRequirements({ password }: PasswordRequirementsProps) {
+export function PasswordRequirements({ password }: Readonly<PasswordRequirementsProps>) {
   const isVisible = password.length > 0;
   const requirements = getPasswordRequirements(password);
   const unmetColor = isVisible ? colors.danger : colors.textSecondary;

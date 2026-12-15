@@ -27,7 +27,7 @@ type LoginScreenProps = {
   }) => void;
 };
 
-export function LoginScreen({ onNavigate, onLoginSuccess }: LoginScreenProps) {
+export function LoginScreen({ onNavigate, onLoginSuccess }: Readonly<LoginScreenProps>) {
   const [userName, setUserName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);

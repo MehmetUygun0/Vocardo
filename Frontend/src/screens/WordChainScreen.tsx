@@ -22,6 +22,8 @@ type WordChainScreenProps = {
   onGoToHistory?: (storyId?: string) => void;
 };
 
+const USAGE_SEGMENTS = Array.from({ length: WORD_CHAIN_DAILY_LIMIT }, (_, idx) => idx + 1);
+
 function getWordChainButtonLabel(isGenerating: boolean, isLimitReached: boolean): string {
   if (isGenerating) {
     return 'Hazırlanıyor...';
@@ -41,7 +43,7 @@ function WordChainUsageCard({
   remainingCount,
   isLimitReached,
   theme,
-}: WordChainUsageCardProps) {
+}: Readonly<WordChainUsageCardProps>) {
   const accentColor = isLimitReached ? theme.warning : theme.accent;
   const accentSoftBg = isLimitReached ? theme.warningSoft : theme.accentSoft;
 
@@ -74,11 +76,11 @@ function WordChainUsageCard({
       </View>
 
       <View style={styles.usageBarRow}>
-        {Array.from({ length: WORD_CHAIN_DAILY_LIMIT }).map((_, index) => {
-          const isUsedSegment = index < usedCount;
+        {USAGE_SEGMENTS.map((segment) => {
+          const isUsedSegment = segment <= usedCount;
           return (
             <View
-              key={index}
+              key={`usage-segment-${segment}`}
               style={[
                 styles.usageSegment,
                 { backgroundColor: isUsedSegment ? accentColor : theme.border },
@@ -117,7 +119,7 @@ function WordChainReadyCard({
   visibleError,
   onCreatePress,
   onGoToHistory,
-}: WordChainReadyCardProps) {
+}: Readonly<WordChainReadyCardProps>) {
   const isActionDisabled = isGenerating || isLimitReached;
 
   return (
@@ -198,7 +200,7 @@ export function WordChainScreen({
   onBack,
   onCreateInBackground,
   onGoToHistory,
-}: WordChainScreenProps) {
+}: Readonly<WordChainScreenProps>) {
   const insets = useSafeAreaInsets();
   const theme = useMemo(() => getAppTheme(isDarkMode), [isDarkMode]);
   const [usedCount, setUsedCount] = useState(0);
