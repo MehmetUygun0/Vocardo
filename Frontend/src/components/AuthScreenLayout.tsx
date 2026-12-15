@@ -194,10 +194,10 @@ function AnimatedTitleChar({ char, isMasked }: Readonly<{ char: string; isMasked
 function AnimatedMaskedTitle({
   title,
   maskedCount,
-}: {
+}: Readonly<{
   title: string;
   maskedCount: number;
-}) {
+}>) {
   const titleChars = useMemo(
     () =>
       Array.from(title).map((char, rawIndex, chars) => ({
