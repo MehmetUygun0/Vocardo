@@ -1,0 +1,29 @@
+# .NET build and publish output
+**/bin/
+**/obj/
+**/TestResults/
+Backend/publish/
+
+# Local IDE and user-specific files
+.vs/
+*.user
+*.suo
+
+# Local secrets and environment overrides
+.env
+.env.*
+!*.example
+appsettings.Local.json
+
+# Frontend (excluded from repository for now)
+Frontend/
+Frontend/node_modules/
+Frontend/.expo/
+Frontend/dist/
+
+# Local PostgreSQL backups may contain private application data
+Backend/db-backup/
+
+# OS temporary files
+.DS_Store
+Thumbs.db
