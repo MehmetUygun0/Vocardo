@@ -12,7 +12,7 @@ export function SlideOverlay({
   backgroundColor,
   zIndex = 20,
   children,
-}: SlideOverlayProps) {
+}: Readonly<SlideOverlayProps>) {
   const { width: screenWidth } = useWindowDimensions();
   const [shouldRender, setShouldRender] = useState(visible);
   const progress = useRef(new Animated.Value(visible ? 1 : 0)).current;
@@ -92,7 +92,7 @@ export function SlideInView({
   direction = 1,
   distanceRatio = 0.24,
   children,
-}: SlideInViewProps) {
+}: Readonly<SlideInViewProps>) {
   const { width: screenWidth } = useWindowDimensions();
   const translateX = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(1)).current;

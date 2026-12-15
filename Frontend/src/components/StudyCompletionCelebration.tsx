@@ -76,7 +76,7 @@ type AnimatedCountNumberProps = {
   style?: StyleProp<TextStyle>;
 };
 
-function AnimatedCountNumber({ target, delayMs = 200, style }: AnimatedCountNumberProps) {
+function AnimatedCountNumber({ target, delayMs = 200, style }: Readonly<AnimatedCountNumberProps>) {
   const safeTarget = Math.max(0, Math.round(target));
   const [displayValue, setDisplayValue] = useState(safeTarget > 0 ? 1 : 0);
   const [slideY] = useState(() => new Animated.Value(safeTarget > 0 ? -10 : 0));
@@ -178,7 +178,7 @@ export function StudyCompletionCelebration({
   reward,
   onRetrySubmit,
   onBack,
-}: StudyCompletionCelebrationProps) {
+}: Readonly<StudyCompletionCelebrationProps>) {
   const [badgeScale] = useState(() => new Animated.Value(0.55));
   const [badgeSlideY] = useState(() => new Animated.Value(-26));
   const [badgeOpacity] = useState(() => new Animated.Value(0));
@@ -389,7 +389,7 @@ export function StudyCompletionCelebration({
 
           return (
             <Animated.View
-              key={index}
+              key={`${particle.angle}-${particle.distance}-${particle.color}`}
               pointerEvents="none"
               style={[
                 styles.sparkleDot,

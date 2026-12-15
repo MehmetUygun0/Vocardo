@@ -32,7 +32,7 @@ type LetterAnimation = {
  * Full-screen 3-second unskippable launch splash screen showing the Vocardo
  * logo immediately and softly revealing the brand name from left to right.
  */
-export function LaunchSplashScreen({ onComplete }: LaunchSplashScreenProps) {
+export function LaunchSplashScreen({ onComplete }: Readonly<LaunchSplashScreenProps>) {
   const [isLogoReady, setIsLogoReady] = useState(false);
   const [overlayOpacity] = useState(() => new Animated.Value(1));
   const [letterAnimations] = useState<LetterAnimation[]>(() =>

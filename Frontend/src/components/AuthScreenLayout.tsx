@@ -21,7 +21,7 @@ type AuthShellProps = PropsWithChildren<{
   transitionKey: string;
 }>;
 
-export function AuthShell({ transitionKey, children }: AuthShellProps) {
+export function AuthShell({ transitionKey, children }: Readonly<AuthShellProps>) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -127,7 +127,7 @@ export function AuthShell({ transitionKey, children }: AuthShellProps) {
   );
 }
 
-function AnimatedTitleChar({ char, isMasked }: { char: string; isMasked: boolean }) {
+function AnimatedTitleChar({ char, isMasked }: Readonly<{ char: string; isMasked: boolean }>) {
   const progress = useRef(new Animated.Value(isMasked ? 1 : 0)).current;
 
   useEffect(() => {
@@ -240,7 +240,7 @@ export function AuthFormHeader({
   description,
   error,
   success,
-}: AuthFormHeaderProps) {
+}: Readonly<AuthFormHeaderProps>) {
   return (
     <>
       {titleNode ??
