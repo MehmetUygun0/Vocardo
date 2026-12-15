@@ -16,6 +16,7 @@ import {
   ReadingSessionResponse,
   RegisterRequest,
   ResetPasswordRequest,
+  StoryJobStatusResponse,
   TokenResponse,
   UpdateLevelRequest,
   WordChainResponse,
@@ -133,11 +134,65 @@ export function getWordleNewGame(accessToken: string, wordLength: number) {
   });
 }
 
-export function getWordChain(accessToken: string) {
-  return apiRequest<WordChainResponse>('/api/WordChain/get-word-chain', {
+const STORY_JOB_POLL_INTERVAL_MS = 1500;
+const STORY_JOB_MAX_POLL_ATTEMPTS = 60;
+
+type WordChainInitialResponse = {
+  story?: string | null;
+  jobId?: string | null;
+  status?: string | null;
+};
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getWordChainJob(accessToken: string, jobId: string) {
+  return apiRequest<StoryJobStatusResponse>(
+    `/api/WordChain/jobs/${encodeURIComponent(jobId)}`,
+    {
+      method: 'GET',
+      headers: withBearerToken(accessToken),
+    }
+  );
+}
+
+async function pollWordChainJob(accessToken: string, jobId: string): Promise<WordChainResponse> {
+  for (let attempt = 0; attempt < STORY_JOB_MAX_POLL_ATTEMPTS; attempt += 1) {
+    await delay(STORY_JOB_POLL_INTERVAL_MS);
+
+    const job = await getWordChainJob(accessToken, jobId);
+    if (job.status === 'Completed') {
+      const completedStory = job.story?.trim() ?? '';
+      if (!completedStory) {
+        throw new Error('Hikâye metni boş döndü. Lütfen tekrar dene.');
+      }
+      return { story: completedStory };
+    }
+
+    if (job.status === 'Failed') {
+      throw new Error(job.errorMessage || 'Hikâye oluşturulamadı.');
+    }
+  }
+
+  throw new Error('Hikâye oluşturma zaman aşımına uğradı. Lütfen tekrar dene.');
+}
+
+export async function getWordChain(accessToken: string): Promise<WordChainResponse> {
+  const initial = await apiRequest<WordChainInitialResponse>('/api/WordChain/get-word-chain', {
     method: 'GET',
     headers: withBearerToken(accessToken),
   });
+
+  if (typeof initial?.story === 'string' && initial.story.trim().length > 0) {
+    return { story: initial.story };
+  }
+
+  if (typeof initial?.jobId === 'string' && initial.jobId.trim().length > 0) {
+    return pollWordChainJob(accessToken, initial.jobId);
+  }
+
+  throw new Error('Hikâye yanıtı geçersiz. Lütfen tekrar dene.');
 }
 
 export function getPracticeSession(accessToken: string, mode: PracticeMode) {

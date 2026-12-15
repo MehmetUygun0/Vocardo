@@ -52,7 +52,19 @@ export async function writeWordChainUsageInfo(userName: string, usageInfo: WordC
 }
 
 export async function readWordChainHistory(userName: string) {
-  return readJsonStorageItem<StoredWordChainStory[]>(getWordChainHistoryStorageKey(userName), []);
+  const items = await readJsonStorageItem<StoredWordChainStory[]>(
+    getWordChainHistoryStorageKey(userName),
+    []
+  );
+
+  if (!Array.isArray(items)) {
+    return [];
+  }
+
+  return items.filter(
+    (item): item is StoredWordChainStory =>
+      Boolean(item) && typeof item.story === 'string' && item.story.trim().length > 0
+  );
 }
 
 export async function writeWordChainHistory(userName: string, history: StoredWordChainStory[]) {
