@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/.vs/
+**/TestResults/
+Backend.Tests/
+publish/
+.git/
+.env
+.env.*
+!*.example
+!*.docker.example
+appsettings.Local.json
+db-backup/
