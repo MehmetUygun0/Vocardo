@@ -60,6 +60,8 @@
 | **Tests** | `Backend/Backend.Tests` | Backend test suite. |
 | **Frontend** | `Frontend` | Expo / React Native (TypeScript, Expo Router) app targeting Android, iOS, and Web. |
 
+> For detailed backend architecture diagrams (Mermaid flowcharts & sequence diagrams), database schema, RabbitMQ queues, security policies, and ADRs, see [`docs/Architecture.md`](docs/Architecture.md).
+
 ## How to Run
 
 ### 1. Backend (Docker Compose — Recommended)

@@ -60,6 +60,8 @@
 | **Tests** | `Backend/Backend.Tests` | Backend test projesi. |
 | **Frontend** | `Frontend` | Android, iOS ve Web destekli Expo / React Native (TypeScript, Expo Router) istemci uygulaması. |
 
+> Detaylı backend sistem mimarisi (Mermaid akış ve sequence diyagramları), veritabanı tasarımı, RabbitMQ kuyrukları, güvenlik politikaları ve mimari karar kayıtları (ADR) için [`docs/Architecture.md`](docs/Architecture.md) dokümanına bakın.
+
 ## Nasıl Çalıştırılır?
 
 ### 1. Backend (Docker Compose — Önerilen)
