@@ -74,8 +74,12 @@ if (string.IsNullOrWhiteSpace(jwtSettings.Issuer) ||
 }
 
 builder.Services.Configure<JwtSettings>(jwtSection);
-builder.Services.Configure<GoogleAuthenticationSettings>(
-    builder.Configuration.GetSection(GoogleAuthenticationSettings.SectionName));
+var googleClientIds = ParseConfigurationList(
+    builder.Configuration.GetSection($"{GoogleAuthenticationSettings.SectionName}:ClientIds"));
+builder.Services.Configure<GoogleAuthenticationSettings>(options =>
+{
+    options.ClientIds = googleClientIds;
+});
 var aiSection = builder.Configuration.GetSection(AiSettings.SectionName);
 var aiSettings = aiSection.Get<AiSettings>()
     ?? throw new InvalidOperationException("AI ayarları eksik.");
@@ -108,12 +112,10 @@ if (passwordResetSettings.CodeMinValue <= 0 ||
 
 builder.Services.Configure<PasswordResetSettings>(passwordResetSection);
 
-var corsSettings = builder.Configuration
-    .GetSection(CorsSettings.SectionName)
-    .Get<CorsSettings>()
-    ?? throw new InvalidOperationException("CORS ayarları eksik.");
+var allowedOrigins = ParseConfigurationList(
+    builder.Configuration.GetSection($"{CorsSettings.SectionName}:AllowedOrigins"));
 
-if (corsSettings.AllowedOrigins.Length == 0 || corsSettings.AllowedOrigins.Contains("*"))
+if (allowedOrigins.Length == 0 || allowedOrigins.Contains("*"))
 {
     throw new InvalidOperationException("En az bir geçerli CORS kaynağı tanımlanmalıdır ('*' desteklenmez).");
 }
@@ -122,7 +124,7 @@ builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.WithOrigins(corsSettings.AllowedOrigins)
+        policy.WithOrigins(allowedOrigins)
               .AllowCredentials()
               .AllowAnyHeader()
               .AllowAnyMethod();
@@ -284,5 +286,19 @@ static RateLimitPartition<string> CreateFixedWindowPartition(
             QueueLimit = 0,
             AutoReplenishment = true
         });
+}
+
+static string[] ParseConfigurationList(IConfigurationSection section)
+{
+    IEnumerable<string?> rawValues = !string.IsNullOrWhiteSpace(section.Value)
+        ? [section.Value]
+        : section.GetChildren().Select(child => child.Value);
+
+    return rawValues
+        .Where(value => !string.IsNullOrWhiteSpace(value))
+        .SelectMany(value => value!.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .Where(value => !string.IsNullOrWhiteSpace(value))
+        .Distinct(StringComparer.Ordinal)
+        .ToArray();
 }
 
