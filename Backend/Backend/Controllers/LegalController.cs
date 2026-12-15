@@ -95,7 +95,7 @@ namespace Backend.Controllers
         private string GetContactEmail()
         {
             return string.IsNullOrWhiteSpace(_emailSettings.Address)
-                ? "****"
+                ? "support@example.com"
                 : _emailSettings.Address.Trim();
         }
 
