@@ -120,7 +120,7 @@ function QuizCompletedView({
   theme,
   onRetrySubmit,
   onReset,
-}: QuizCompletedViewProps) {
+}: Readonly<QuizCompletedViewProps>) {
   return (
     <View style={styles.centerState}>
       <View style={[styles.completionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -172,7 +172,7 @@ export function PracticeScreen({
   onConsumeHighlightReading,
   onActivitySaved,
   onLevelChanged,
-}: PracticeScreenProps) {
+}: Readonly<PracticeScreenProps>) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const theme = useMemo(() => getAppTheme(isDarkMode), [isDarkMode]);

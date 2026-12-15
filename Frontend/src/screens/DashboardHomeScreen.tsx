@@ -47,7 +47,7 @@ export function DashboardHomeScreen({
   onOpenPractice,
   onOpenWordle,
   onOpenLibrary,
-}: DashboardHomeScreenProps) {
+}: Readonly<DashboardHomeScreenProps>) {
   const insets = useSafeAreaInsets();
   const theme = getAppTheme(isDarkMode);
   const fontMultiplier = FONT_SCALE_MULTIPLIERS[fontScale];
@@ -405,7 +405,7 @@ function QuickAction({
   subtitle,
   onPress,
   isDarkMode = false,
-}: QuickActionProps) {
+}: Readonly<QuickActionProps>) {
   const theme = getAppTheme(isDarkMode);
 
   return (

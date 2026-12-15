@@ -21,7 +21,7 @@ type ForgotPasswordScreenProps = {
 export function ForgotPasswordScreen({
   onNavigate,
   onRecoveryIdentifierResolved,
-}: ForgotPasswordScreenProps) {
+}: Readonly<ForgotPasswordScreenProps>) {
   const [usernameOrEmail, setUsernameOrEmail] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const [error, setError] = useState('');

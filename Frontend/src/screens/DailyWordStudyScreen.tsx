@@ -76,7 +76,7 @@ function getLongestTokenLength(text: string) {
 }
 
 function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return value.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 }
 
 function getSentenceSegments(sentence: string, targetWord: string): SentenceSegment[] {
@@ -154,7 +154,7 @@ type StudyStatusViewProps = {
   theme: ReturnType<typeof getAppTheme>;
 };
 
-function StudyStatusView({ loading, error, isEmpty, theme }: StudyStatusViewProps) {
+function StudyStatusView({ loading, error, isEmpty, theme }: Readonly<StudyStatusViewProps>) {
   if (loading) {
     return (
       <View style={styles.centerState}>
@@ -194,7 +194,7 @@ type TutorialCompletedCardProps = {
   onFinishTutorial?: (startRealStudy: boolean) => void;
 };
 
-function TutorialCompletedCard({ theme, onFinishTutorial }: TutorialCompletedCardProps) {
+function TutorialCompletedCard({ theme, onFinishTutorial }: Readonly<TutorialCompletedCardProps>) {
   return (
     <View style={styles.centerState}>
       <View
@@ -300,7 +300,7 @@ function StudyTopHeader({
   theme,
   onBack,
   onSkipTutorial,
-}: StudyTopHeaderProps) {
+}: Readonly<StudyTopHeaderProps>) {
   return (
     <View style={[styles.header, { paddingTop: topInset + 8, minHeight: 56 + topInset + 8 }]}>
       <View style={styles.headerSide}>
@@ -333,7 +333,7 @@ type StudyPreviousButtonProps = {
   onPress: () => void;
 };
 
-function StudyPreviousButton({ canGoPrevious, theme, onPress }: StudyPreviousButtonProps) {
+function StudyPreviousButton({ canGoPrevious, theme, onPress }: Readonly<StudyPreviousButtonProps>) {
   return (
     <View style={styles.bottomActions}>
       <Pressable
@@ -428,7 +428,7 @@ function StudyCardBackScroll({
   backTurkishFontSize,
   isSingleTurkishWord,
   theme,
-}: StudyCardBackScrollProps) {
+}: Readonly<StudyCardBackScrollProps>) {
   return (
     <ScrollView
       style={styles.backScroll}
@@ -556,7 +556,7 @@ function StudyFinishedSection({
   onFinishTutorial,
   onRetrySubmit,
   onBack,
-}: StudyFinishedSectionProps) {
+}: Readonly<StudyFinishedSectionProps>) {
   if (!isFinished) {
     return null;
   }
@@ -607,7 +607,7 @@ export function DailyWordStudyScreen({
   onSkipTutorial,
   onFinishTutorial,
   onBack,
-}: DailyWordStudyScreenProps) {
+}: Readonly<DailyWordStudyScreenProps>) {
   const insets = useSafeAreaInsets();
   const theme = getAppTheme(isDarkMode);
   const [currentIndex, setCurrentIndex] = useState(initialCurrentIndex);

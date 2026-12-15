@@ -85,7 +85,7 @@ export function LearningHowItWorksScreen({
   isDarkMode = false,
   fontScale = 'normal',
   onBack,
-}: LearningHowItWorksScreenProps) {
+}: Readonly<LearningHowItWorksScreenProps>) {
   const insets = useSafeAreaInsets();
   const theme = getAppTheme(isDarkMode);
   const fontMultiplier = FONT_SCALE_MULTIPLIERS[fontScale];

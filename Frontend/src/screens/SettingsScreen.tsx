@@ -84,7 +84,7 @@ export function SettingsScreen({
   onLogout,
   onDeleteAccount,
   error = '',
-}: SettingsScreenProps) {
+}: Readonly<SettingsScreenProps>) {
   const insets = useSafeAreaInsets();
   const [isLogoutConfirmVisible, setIsLogoutConfirmVisible] = useState(false);
   const [isPrivacyPolicyVisible, setIsPrivacyPolicyVisible] = useState(false);
@@ -108,10 +108,7 @@ export function SettingsScreen({
     0,
     fontOptions.findIndex((option) => option.value === fontScale)
   );
-  const activeLevelIndex = Math.max(
-    0,
-    selectableLevels.findIndex((level) => level === profile.level)
-  );
+  const activeLevelIndex = Math.max(0, selectableLevels.indexOf(profile.level as (typeof selectableLevels)[number]));
   const handleFontBarLayout = useCallback((event: LayoutChangeEvent) => {
     const nextWidth = event.nativeEvent.layout.width;
     setFontBarWidth((current) => (Math.abs(current - nextWidth) > 0.5 ? nextWidth : current));
@@ -521,7 +518,7 @@ function StepButton({
   borderColor,
   contentColor,
   onPress,
-}: StepButtonProps) {
+}: Readonly<StepButtonProps>) {
   return (
     <Pressable
       style={[
