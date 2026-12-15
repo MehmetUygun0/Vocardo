@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "Vocardo",
+    "slug": "vocardo",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/branding/app-icon-1024.png",
+    "scheme": "vocardo",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mehmetuygun.vocardo",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#EDF7FF",
+        "foregroundImage": "./assets/branding/android-adaptive-foreground-1024.png",
+        "monochromeImage": "./assets/branding/android-adaptive-monochrome-1024.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.mehmetuygun.vocardo"
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/branding/favicon-48.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/branding/vocardo-logo-transparent-1024.png",
+          "imageWidth": 196,
+          "resizeMode": "contain",
+          "backgroundColor": "#F0F0C9",
+          "dark": {
+            "image": "./assets/branding/vocardo-logo-transparent-1024.png",
+            "backgroundColor": "#F0F0C9"
+          }
+        }
+      ],
+      "expo-secure-store",
+      "expo-font",
+      "expo-image",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/branding/android-adaptive-monochrome-1024.png",
+          "color": "#2563eb"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "a3fc0916-53c2-4acb-8f51-ba8de22907cd"
+      }
+    }
+  }
+}
+
