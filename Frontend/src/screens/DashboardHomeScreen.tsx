@@ -69,12 +69,10 @@ export function DashboardHomeScreen({
     }
 
     const targetY = targetYRef.current[activeTutorialTargetId];
-    const desiredScrollY =
-      activeTutorialTargetId === 'home-header' || activeTutorialTargetId === 'home-metrics'
-        ? 0
-        : typeof targetY === 'number'
-          ? Math.max(0, targetY - (insets.top + 88))
-          : 0;
+    const isTopTarget =
+      activeTutorialTargetId === 'home-header' || activeTutorialTargetId === 'home-metrics';
+    const fallbackScrollY = typeof targetY === 'number' ? Math.max(0, targetY - (insets.top + 88)) : 0;
+    const desiredScrollY = isTopTarget ? 0 : fallbackScrollY;
 
     scrollRef.current?.scrollTo({ y: desiredScrollY, animated: true });
 
@@ -110,6 +108,9 @@ export function DashboardHomeScreen({
       clearTimeout(timer);
     };
   }, [activeTutorialTargetId, insets.top, onTutorialTargetRect]);
+
+  const defaultStartLabel = hasPendingStudy ? 'Devam et' : 'Başla';
+  const startButtonLabel = summary?.isDailyWordLimitReached ? "Premium'a yükselt" : defaultStartLabel;
 
   return (
     <ScrollView
@@ -264,11 +265,7 @@ export function DashboardHomeScreen({
           ]}
           onPress={onStartStudy}>
           <Text style={[styles.startButtonText, { fontSize: 16 * fontMultiplier }]}>
-            {summary?.isDailyWordLimitReached
-              ? "Premium'a yükselt"
-              : hasPendingStudy
-                ? 'Devam et'
-                : 'Başla'}
+            {startButtonLabel}
           </Text>
           <Ionicons
             name={summary?.isDailyWordLimitReached ? 'lock-closed' : 'arrow-forward'}

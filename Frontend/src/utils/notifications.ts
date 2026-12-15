@@ -122,6 +122,57 @@ export function cancelDailyReminderNotifications(): Promise<void> {
   return run;
 }
 
+async function scheduleRemindersForHorizon(now: Date, skipToday: boolean): Promise<number> {
+  const minTriggerMs = now.getTime() + 60_000;
+  let scheduledCount = 0;
+
+  for (let dayOffset = 0; dayOffset < SCHEDULE_HORIZON_DAYS; dayOffset += 1) {
+    if (skipToday && dayOffset === 0) {
+      continue;
+    }
+
+    const dayBase = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset);
+    const message = getMessageForDate(dayBase);
+    const androidChannelTrigger = Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL_ID } : {};
+
+    for (const slot of REMINDER_SLOTS) {
+      const triggerDate = new Date(
+        dayBase.getFullYear(),
+        dayBase.getMonth(),
+        dayBase.getDate(),
+        slot.hour,
+        slot.minute,
+        0,
+        0
+      );
+
+      if (triggerDate.getTime() <= minTriggerMs) {
+        continue;
+      }
+
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: message.title,
+          body: message.body,
+          sound: true,
+          data: {
+            kind: REMINDER_DATA_KIND,
+            reminderType: message.type,
+          },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: triggerDate,
+          ...androidChannelTrigger,
+        },
+      });
+      scheduledCount += 1;
+    }
+  }
+
+  return scheduledCount;
+}
+
 export function syncDailyReminderNotifications({
   enabled,
   requestPermission = false,
@@ -146,57 +197,7 @@ export function syncDailyReminderNotifications({
       }
 
       await cancelDailyRemindersInternal();
-
-      const now = new Date();
-      const minTriggerMs = now.getTime() + 60_000;
-      let scheduledCount = 0;
-
-      for (let dayOffset = 0; dayOffset < SCHEDULE_HORIZON_DAYS; dayOffset += 1) {
-        if (skipToday && dayOffset === 0) {
-          continue;
-        }
-
-        const dayBase = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate() + dayOffset
-        );
-        const message = getMessageForDate(dayBase);
-
-        for (const slot of REMINDER_SLOTS) {
-          const triggerDate = new Date(
-            dayBase.getFullYear(),
-            dayBase.getMonth(),
-            dayBase.getDate(),
-            slot.hour,
-            slot.minute,
-            0,
-            0
-          );
-
-          if (triggerDate.getTime() <= minTriggerMs) {
-            continue;
-          }
-
-          await Notifications.scheduleNotificationAsync({
-            content: {
-              title: message.title,
-              body: message.body,
-              sound: true,
-              data: {
-                kind: REMINDER_DATA_KIND,
-                reminderType: message.type,
-              },
-            },
-            trigger: {
-              type: Notifications.SchedulableTriggerInputTypes.DATE,
-              date: triggerDate,
-              ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL_ID } : {}),
-            },
-          });
-          scheduledCount += 1;
-        }
-      }
+      const scheduledCount = await scheduleRemindersForHorizon(new Date(), skipToday);
 
       return { supported: true, granted: true, scheduledCount };
     } catch {

@@ -30,6 +30,60 @@ type OnboardingWelcomeScreenProps = {
 
 const TOTAL_STEPS = 4;
 
+function getPrimaryActionLabel(step: number): string {
+  if (step === 0) {
+    return 'Kuruluma başla';
+  }
+  if (step < TOTAL_STEPS - 1) {
+    return 'Devam et';
+  }
+  return 'Başlayalım';
+}
+
+type ThemeOptionCardProps = {
+  isDarkOption: boolean;
+  isSelected: boolean;
+  theme: ReturnType<typeof getAppTheme>;
+  onSelect: () => void;
+};
+
+function ThemeOptionCard({ isDarkOption, isSelected, theme, onSelect }: ThemeOptionCardProps) {
+  return (
+    <Pressable
+      style={[
+        styles.themeCard,
+        {
+          backgroundColor: isDarkOption ? '#111827' : '#ffffff',
+          borderColor: isSelected ? theme.accent : theme.border,
+          borderWidth: isSelected ? 2 : 1,
+        },
+      ]}
+      onPress={onSelect}>
+      <View style={isDarkOption ? styles.themePreviewDark : styles.themePreviewLight}>
+        <View style={isDarkOption ? styles.themePreviewBarDark : styles.themePreviewBarLight} />
+        <View style={isDarkOption ? styles.themePreviewBlockDark : styles.themePreviewBlockLight} />
+      </View>
+      <View style={styles.themeCardFooter}>
+        <Ionicons
+          name={isDarkOption ? 'moon-outline' : 'sunny-outline'}
+          size={20}
+          color={isDarkOption ? '#60a5fa' : '#d97706'}
+        />
+        <Text style={[styles.themeCardTitle, { color: isDarkOption ? '#f8fafc' : '#0f172a' }]}>
+          {isDarkOption ? 'Koyu tema' : 'Açık tema'}
+        </Text>
+        {isSelected ? (
+          <Ionicons
+            name="checkmark-circle"
+            size={20}
+            color={isDarkOption ? '#60a5fa' : '#2563eb'}
+          />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
 const appHighlights: {
   icon: keyof typeof Ionicons.glyphMap;
   color: string;
@@ -514,51 +568,18 @@ export function OnboardingWelcomeScreen({
             </View>
 
             <View style={styles.themeRow}>
-              <Pressable
-                style={[
-                  styles.themeCard,
-                  {
-                    backgroundColor: '#ffffff',
-                    borderColor: !isDarkMode ? theme.accent : theme.border,
-                    borderWidth: !isDarkMode ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setIsDarkMode(false)}>
-                <View style={styles.themePreviewLight}>
-                  <View style={styles.themePreviewBarLight} />
-                  <View style={styles.themePreviewBlockLight} />
-                </View>
-                <View style={styles.themeCardFooter}>
-                  <Ionicons name="sunny-outline" size={20} color="#d97706" />
-                  <Text style={[styles.themeCardTitle, { color: '#0f172a' }]}>Açık tema</Text>
-                  {!isDarkMode ? (
-                    <Ionicons name="checkmark-circle" size={20} color="#2563eb" />
-                  ) : null}
-                </View>
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.themeCard,
-                  {
-                    backgroundColor: '#111827',
-                    borderColor: isDarkMode ? theme.accent : theme.border,
-                    borderWidth: isDarkMode ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setIsDarkMode(true)}>
-                <View style={styles.themePreviewDark}>
-                  <View style={styles.themePreviewBarDark} />
-                  <View style={styles.themePreviewBlockDark} />
-                </View>
-                <View style={styles.themeCardFooter}>
-                  <Ionicons name="moon-outline" size={20} color="#60a5fa" />
-                  <Text style={[styles.themeCardTitle, { color: '#f8fafc' }]}>Koyu tema</Text>
-                  {isDarkMode ? (
-                    <Ionicons name="checkmark-circle" size={20} color="#60a5fa" />
-                  ) : null}
-                </View>
-              </Pressable>
+              <ThemeOptionCard
+                isDarkOption={false}
+                isSelected={!isDarkMode}
+                theme={theme}
+                onSelect={() => setIsDarkMode(false)}
+              />
+              <ThemeOptionCard
+                isDarkOption
+                isSelected={isDarkMode}
+                theme={theme}
+                onSelect={() => setIsDarkMode(true)}
+              />
             </View>
 
             <View
@@ -612,11 +633,7 @@ export function OnboardingWelcomeScreen({
           ) : (
             <>
               <Text style={styles.primaryButtonText}>
-                {step === 0
-                  ? 'Kuruluma başla'
-                  : step < TOTAL_STEPS - 1
-                    ? 'Devam et'
-                    : 'Başlayalım'}
+                {getPrimaryActionLabel(step)}
               </Text>
               <Ionicons name="arrow-forward" size={20} color="#ffffff" />
             </>

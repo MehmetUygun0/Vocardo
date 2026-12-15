@@ -133,6 +133,14 @@ export type WordChainResponse = {
   story: string;
 };
 
+export type StoryJobStatusResponse = {
+  jobId: string;
+  status: string;
+  story?: string | null;
+  errorMessage?: string | null;
+  statusCode?: number | null;
+};
+
 export type StoredWordChainStory = WordChainResponse & {
   id: string;
   createdAt: string;

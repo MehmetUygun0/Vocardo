@@ -27,6 +27,131 @@ type ResetPasswordScreenProps = {
 
 type ResetField = 'identifier' | 'code' | 'newPassword' | 'confirmPassword';
 
+function validateResetPasswordForm(
+  trimmedIdentifier: string,
+  trimmedCode: string,
+  newPassword: string,
+  confirmPassword: string
+): string | null {
+  if (!trimmedIdentifier) {
+    return 'Kullanıcı adı veya e-posta gerekli.';
+  }
+  if (!trimmedCode || !newPassword) {
+    return 'Sıfırlama kodu ve yeni şifre gerekli.';
+  }
+  if (!isPasswordValid(newPassword)) {
+    return PASSWORD_REQUIREMENTS_ERROR;
+  }
+  if (newPassword !== confirmPassword) {
+    return 'Şifreler birbiriyle aynı olmalıdır.';
+  }
+  if (!/^\d+$/.test(trimmedCode)) {
+    return 'Sıfırlama kodu sayısal olmalı.';
+  }
+  return null;
+}
+
+type ResetTimerBoxProps = {
+  hasKnownDeadline: boolean;
+  secondsLeft: number;
+};
+
+function ResetTimerBox({ hasKnownDeadline, secondsLeft }: ResetTimerBoxProps) {
+  if (!hasKnownDeadline) {
+    return (
+      <View style={styles.timerBox}>
+        <Text style={styles.timerHint}>
+          Kod daha önce geldiyse hesap bilgisini aynı şekilde yaz.
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.timerBox}>
+      <Text style={[styles.timerText, secondsLeft > 0 ? styles.timerActive : styles.timerExpired]}>
+        {secondsLeft > 0 ? `${secondsLeft} sn` : 'Süre dolmuş olabilir'}
+      </Text>
+      <Text style={styles.timerHint}>
+        {secondsLeft > 0
+          ? 'Süre bitmeden kodu ve yeni şifreni gir.'
+          : 'Kod kabul edilmezse yeni kod iste.'}
+      </Text>
+    </View>
+  );
+}
+
+type ResetPasswordFieldProps = {
+  label: string;
+  value: string;
+  placeholder: string;
+  isFocused: boolean;
+  isVisible: boolean;
+  toggleShowLabel: string;
+  toggleHideLabel: string;
+  returnKeyType: 'next' | 'done';
+  onChangeText: (value: string) => void;
+  onToggleVisibility: () => void;
+  onFocus: () => void;
+  onBlur: () => void;
+  onSubmitEditing?: () => void;
+  footer?: React.ReactNode;
+};
+
+function ResetPasswordField({
+  label,
+  value,
+  placeholder,
+  isFocused,
+  isVisible,
+  toggleShowLabel,
+  toggleHideLabel,
+  returnKeyType,
+  onChangeText,
+  onToggleVisibility,
+  onFocus,
+  onBlur,
+  onSubmitEditing,
+  footer,
+}: ResetPasswordFieldProps) {
+  return (
+    <View style={styles.fieldGroup}>
+      <Text style={[styles.fieldLabel, isFocused ? styles.fieldLabelFocused : null]}>{label}</Text>
+      <View style={[styles.underlineRow, isFocused ? styles.underlineRowFocused : null]}>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor="#94a3b8"
+          secureTextEntry={!isVisible}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType={returnKeyType}
+          onSubmitEditing={onSubmitEditing}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          style={styles.textInput}
+        />
+        {value.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isVisible ? toggleHideLabel : toggleShowLabel}
+            onPress={onToggleVisibility}
+            style={styles.eyeButton}
+            hitSlop={8}>
+            <Ionicons
+              name={isVisible ? 'eye-off-outline' : 'eye-outline'}
+              size={19}
+              color="#64748b"
+            />
+          </Pressable>
+        ) : null}
+      </View>
+      {footer}
+    </View>
+  );
+}
+
 export function ResetPasswordScreen({
   onNavigate,
   nameOrEmail = '',
@@ -62,34 +187,16 @@ export function ResetPasswordScreen({
 
   const handleResetPassword = async () => {
     const trimmedIdentifier = identifier.trim();
-
-    if (!trimmedIdentifier) {
-      setError('Kullanıcı adı veya e-posta gerekli.');
-      setSuccess('');
-      return;
-    }
-
-    if (!code.trim() || !newPassword) {
-      setError('Sıfırlama kodu ve yeni şifre gerekli.');
-      setSuccess('');
-      return;
-    }
-
-    if (!isPasswordValid(newPassword)) {
-      setError(PASSWORD_REQUIREMENTS_ERROR);
-      setSuccess('');
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setError('Şifreler birbiriyle aynı olmalıdır.');
-      setSuccess('');
-      return;
-    }
-
     const trimmedCode = code.trim();
-    if (!/^\d+$/.test(trimmedCode)) {
-      setError('Sıfırlama kodu sayısal olmalı.');
+
+    const validationError = validateResetPasswordForm(
+      trimmedIdentifier,
+      trimmedCode,
+      newPassword,
+      confirmPassword
+    );
+    if (validationError) {
+      setError(validationError);
       setSuccess('');
       return;
     }
@@ -115,14 +222,10 @@ export function ResetPasswordScreen({
     }
   };
 
-  const maskedTitleCount =
-    focusedField === 'confirmPassword'
-      ? showConfirmPassword
-        ? 0
-        : confirmPassword.length
-      : showNewPassword
-        ? 0
-        : newPassword.length;
+  let maskedTitleCount = showNewPassword ? 0 : newPassword.length;
+  if (focusedField === 'confirmPassword') {
+    maskedTitleCount = showConfirmPassword ? 0 : confirmPassword.length;
+  }
 
   return (
     <>
@@ -164,28 +267,7 @@ export function ResetPasswordScreen({
         </View>
       </View>
 
-      <View style={styles.timerBox}>
-        {hasKnownDeadline ? (
-          <>
-            <Text
-              style={[
-                styles.timerText,
-                secondsLeft > 0 ? styles.timerActive : styles.timerExpired,
-              ]}>
-              {secondsLeft > 0 ? `${secondsLeft} sn` : 'Süre dolmuş olabilir'}
-            </Text>
-            <Text style={styles.timerHint}>
-              {secondsLeft > 0
-                ? 'Süre bitmeden kodu ve yeni şifreni gir.'
-                : 'Kod kabul edilmezse yeni kod iste.'}
-            </Text>
-          </>
-        ) : (
-          <Text style={styles.timerHint}>
-            Kod daha önce geldiyse hesap bilgisini aynı şekilde yaz.
-          </Text>
-        )}
-      </View>
+      <ResetTimerBox hasKnownDeadline={hasKnownDeadline} secondsLeft={secondsLeft} />
 
       <View style={styles.fieldGroup}>
         <Text
@@ -216,101 +298,41 @@ export function ResetPasswordScreen({
         </View>
       </View>
 
-      <View style={styles.fieldGroup}>
-        <Text
-          style={[
-            styles.fieldLabel,
-            focusedField === 'newPassword' ? styles.fieldLabelFocused : null,
-          ]}>
-          Yeni şifre
-        </Text>
-        <View
-          style={[
-            styles.underlineRow,
-            focusedField === 'newPassword' ? styles.underlineRowFocused : null,
-          ]}>
-          <TextInput
-            value={newPassword}
-            onChangeText={setNewPassword}
-            placeholder="Yeni şifreni gir"
-            placeholderTextColor="#94a3b8"
-            secureTextEntry={!showNewPassword}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="next"
-            onFocus={() => setFocusedField('newPassword')}
-            onBlur={() =>
-              setFocusedField((current) => (current === 'newPassword' ? null : current))
-            }
-            style={styles.textInput}
-          />
-          {newPassword.length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={showNewPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
-              onPress={() => setShowNewPassword((current) => !current)}
-              style={styles.eyeButton}
-              hitSlop={8}>
-              <Ionicons
-                name={showNewPassword ? 'eye-off-outline' : 'eye-outline'}
-                size={19}
-                color="#64748b"
-              />
-            </Pressable>
-          ) : null}
-        </View>
-        <PasswordRequirements password={newPassword} />
-      </View>
+      <ResetPasswordField
+        label="Yeni şifre"
+        value={newPassword}
+        placeholder="Yeni şifreni gir"
+        isFocused={focusedField === 'newPassword'}
+        isVisible={showNewPassword}
+        toggleShowLabel="Şifreyi göster"
+        toggleHideLabel="Şifreyi gizle"
+        returnKeyType="next"
+        onChangeText={setNewPassword}
+        onToggleVisibility={() => setShowNewPassword((current) => !current)}
+        onFocus={() => setFocusedField('newPassword')}
+        onBlur={() => setFocusedField((current) => (current === 'newPassword' ? null : current))}
+        footer={<PasswordRequirements password={newPassword} />}
+      />
 
-      <View style={styles.fieldGroup}>
-        <Text
-          style={[
-            styles.fieldLabel,
-            focusedField === 'confirmPassword' ? styles.fieldLabelFocused : null,
-          ]}>
-          Yeni şifre tekrar
-        </Text>
-        <View
-          style={[
-            styles.underlineRow,
-            focusedField === 'confirmPassword' ? styles.underlineRowFocused : null,
-          ]}>
-          <TextInput
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            placeholder="Yeni şifreni tekrar gir"
-            placeholderTextColor="#94a3b8"
-            secureTextEntry={!showConfirmPassword}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="done"
-            onSubmitEditing={() => {
-              void handleResetPassword();
-            }}
-            onFocus={() => setFocusedField('confirmPassword')}
-            onBlur={() =>
-              setFocusedField((current) => (current === 'confirmPassword' ? null : current))
-            }
-            style={styles.textInput}
-          />
-          {confirmPassword.length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                showConfirmPassword ? 'Şifre tekrarını gizle' : 'Şifre tekrarını göster'
-              }
-              onPress={() => setShowConfirmPassword((current) => !current)}
-              style={styles.eyeButton}
-              hitSlop={8}>
-              <Ionicons
-                name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
-                size={19}
-                color="#64748b"
-              />
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
+      <ResetPasswordField
+        label="Yeni şifre tekrar"
+        value={confirmPassword}
+        placeholder="Yeni şifreni tekrar gir"
+        isFocused={focusedField === 'confirmPassword'}
+        isVisible={showConfirmPassword}
+        toggleShowLabel="Şifre tekrarını göster"
+        toggleHideLabel="Şifre tekrarını gizle"
+        returnKeyType="done"
+        onChangeText={setConfirmPassword}
+        onToggleVisibility={() => setShowConfirmPassword((current) => !current)}
+        onFocus={() => setFocusedField('confirmPassword')}
+        onBlur={() =>
+          setFocusedField((current) => (current === 'confirmPassword' ? null : current))
+        }
+        onSubmitEditing={() => {
+          void handleResetPassword();
+        }}
+      />
 
       <Pressable
         accessibilityRole="button"

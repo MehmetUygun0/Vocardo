@@ -25,12 +25,239 @@ import {
   ReadingSentence,
 } from '@/src/types/auth';
 import { AppFontScale, FONT_SCALE_MULTIPLIERS } from '@/src/types/preferences';
+import { getErrorMessage } from '@/src/utils/formatters';
 import { createShadowStyle } from '@/src/utils/platformStyles';
 import { speakText, stopSpeech } from '@/src/utils/speech';
 import { useAndroidBackHandler } from '@/src/utils/useAndroidBackHandler';
 
 const ADJUSTMENT_STREAK_THRESHOLD = 3;
 const DEFAULT_DAILY_READING_LIMIT = 15;
+
+function computeNextStreaks(
+  direction: ReadingAdjustDirection,
+  easyStreak: number,
+  hardStreak: number
+) {
+  const nextEasyStreak = direction === 'easier' ? easyStreak + 1 : 0;
+  const nextHardStreak = direction === 'harder' ? hardStreak + 1 : 0;
+  const activeStreak = direction === 'easier' ? nextEasyStreak : nextHardStreak;
+  return { nextEasyStreak, nextHardStreak, activeStreak };
+}
+
+type ReadingEmptyStateProps = {
+  isDailyLimitReached: boolean;
+  dailyLimit: number;
+  dailyUsedCount: number;
+  theme: ReturnType<typeof getAppTheme>;
+  onOpenPremium: () => void;
+  onBack: () => void;
+  premiumModal: React.ReactNode;
+};
+
+function ReadingEmptyState({
+  isDailyLimitReached,
+  dailyLimit,
+  dailyUsedCount,
+  theme,
+  onOpenPremium,
+  onBack,
+  premiumModal,
+}: ReadingEmptyStateProps) {
+  if (isDailyLimitReached) {
+    return (
+      <View style={[styles.centerState, { backgroundColor: theme.background }]}>
+        <View
+          style={[
+            styles.emptyStateCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}>
+          <View style={[styles.emptyStateIcon, { backgroundColor: theme.warningSoft }]}>
+            <Ionicons name="lock-closed" size={32} color="#d97706" />
+          </View>
+          <Text style={[styles.stateTitle, { color: theme.text }]}>
+            Günlük okuma sınırı doldu
+          </Text>
+          <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
+            Bugünkü {dailyLimit} cümlelik okuma pratiği hakkını ({dailyUsedCount}/{dailyLimit}) tamamladın. Daha fazlası için Premium&apos;a yükseltmelisin.
+          </Text>
+          <Pressable
+            style={[styles.premiumActionButton, styles.fullWidthButton]}
+            onPress={onOpenPremium}>
+            <Ionicons name="lock-open-outline" size={18} color="#ffffff" />
+            <Text style={styles.primaryButtonText}>Premium&apos;a yükselt</Text>
+          </Pressable>
+          <Pressable
+            style={[
+              styles.secondaryOutlineButton,
+              styles.fullWidthButton,
+              { borderColor: theme.border, backgroundColor: theme.surfaceAlt },
+            ]}
+            onPress={onBack}>
+            <Text style={[styles.secondaryOutlineButtonText, { color: theme.text }]}>
+              Pratik sayfasına dön
+            </Text>
+          </Pressable>
+        </View>
+        {premiumModal}
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.centerState, { backgroundColor: theme.background }]}>
+      <View
+        style={[
+          styles.emptyStateCard,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}>
+        <View style={[styles.emptyStateIcon, { backgroundColor: theme.accentSoft }]}>
+          <Ionicons name="book-outline" size={32} color={theme.accent} />
+        </View>
+        <Text style={[styles.stateTitle, { color: theme.text }]}>
+          Okunacak cümle bulunamadı
+        </Text>
+        <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
+          Şu anda okuma destesi için uygun kayıt bulunmuyor.
+        </Text>
+        <Pressable style={styles.primaryButton} onPress={onBack}>
+          <Text style={styles.primaryButtonText}>Seçeneklere dön</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+type ReadingCompletedStateProps = {
+  sentencesCount: number;
+  dailyUsedCount: number;
+  dailyLimit: number;
+  dailyRemainingCount: number;
+  currentLevel: string;
+  reward: ActivityRewardResponse | null;
+  activityError: string;
+  submittingActivity: boolean;
+  isDailyLimitReached: boolean;
+  isDarkMode: boolean;
+  theme: ReturnType<typeof getAppTheme>;
+  onRetrySubmit: () => void;
+  onOpenPremium: () => void;
+  onStartNewDeck: () => void;
+  onBack: () => void;
+  premiumModal: React.ReactNode;
+};
+
+function ReadingCompletedState({
+  sentencesCount,
+  dailyUsedCount,
+  dailyLimit,
+  dailyRemainingCount,
+  currentLevel,
+  reward,
+  activityError,
+  submittingActivity,
+  isDailyLimitReached,
+  isDarkMode,
+  theme,
+  onRetrySubmit,
+  onOpenPremium,
+  onStartNewDeck,
+  onBack,
+  premiumModal,
+}: ReadingCompletedStateProps) {
+  return (
+    <View style={[styles.centerState, { backgroundColor: theme.background }]}>
+      <View
+        style={[
+          styles.completionCard,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}>
+        <View style={styles.completionIcon}>
+          <Ionicons name="checkmark" size={44} color="#ffffff" />
+        </View>
+        <Text style={[styles.stateTitle, { color: theme.text }]}>Okuma tamamlandı</Text>
+        <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
+          {sentencesCount} cümle okudun · Bugün {dailyUsedCount}/{dailyLimit}
+        </Text>
+        <View
+          style={[
+            styles.completionLevelBadge,
+            { backgroundColor: theme.accentSoft, borderColor: theme.accentMuted },
+          ]}>
+          <Text style={[styles.completionLevelText, { color: theme.accent }]}>
+            Güncel seviye: {currentLevel}
+          </Text>
+        </View>
+        {reward ? (
+          <View style={[styles.rewardBadge, { backgroundColor: theme.warningSoft }]}>
+            <Ionicons name="flame" size={18} color="#ea580c" />
+            <Text style={styles.rewardText}>{reward.currentStreakDays} günlük seri</Text>
+          </View>
+        ) : null}
+        {activityError && !reward ? (
+          <>
+            <Text style={styles.errorText}>{activityError}</Text>
+            <Pressable
+              style={[
+                styles.primaryButton,
+                styles.fullWidthButton,
+                submittingActivity ? styles.buttonDisabled : null,
+              ]}
+              onPress={onRetrySubmit}
+              disabled={submittingActivity}>
+              <Text style={styles.primaryButtonText}>
+                {submittingActivity ? 'Kaydediliyor...' : 'Aktiviteyi tekrar kaydet'}
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
+        {isDailyLimitReached ? (
+          <Pressable
+            style={[
+              styles.limitLockBanner,
+              {
+                backgroundColor: theme.warningSoft,
+                borderColor: isDarkMode ? '#78350f' : '#fde68a',
+              },
+            ]}
+            onPress={onOpenPremium}>
+            <View style={styles.limitLockIconWrap}>
+              <Ionicons name="lock-closed" size={20} color="#d97706" />
+            </View>
+            <View style={styles.limitLockCopy}>
+              <Text style={[styles.limitLockTitle, { color: theme.text }]}>
+                Günlük {dailyLimit} cümle sınırına ulaştın
+              </Text>
+              <Text style={[styles.limitLockText, { color: theme.muted }]}>
+                Daha fazla okuma pratiği için Premium&apos;a yükseltmelisin.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#d97706" />
+          </Pressable>
+        ) : (
+          <Pressable
+            style={[styles.primaryButton, styles.fullWidthButton]}
+            onPress={onStartNewDeck}>
+            <Text style={styles.primaryButtonText}>
+              Yeni deste başlat ({dailyRemainingCount} cümle kaldı)
+            </Text>
+          </Pressable>
+        )}
+        <Pressable
+          style={[
+            styles.secondaryOutlineButton,
+            styles.fullWidthButton,
+            { borderColor: theme.border, backgroundColor: theme.surfaceAlt },
+          ]}
+          onPress={onBack}>
+          <Text style={[styles.secondaryOutlineButtonText, { color: theme.text }]}>
+            Pratik sayfasına geri dön
+          </Text>
+        </Pressable>
+      </View>
+      {premiumModal}
+    </View>
+  );
+}
 
 export type ReadingDailyUsage = {
   dailyLimit: number;
@@ -307,9 +534,11 @@ export function ReadingPracticeSession({
     stopSpeech();
     setActionError('');
 
-    const nextEasyStreak = direction === 'easier' ? easyStreak + 1 : 0;
-    const nextHardStreak = direction === 'harder' ? hardStreak + 1 : 0;
-    const activeStreak = direction === 'easier' ? nextEasyStreak : nextHardStreak;
+    const { nextEasyStreak, nextHardStreak, activeStreak } = computeNextStreaks(
+      direction,
+      easyStreak,
+      hardStreak
+    );
 
     if (activeStreak < ADJUSTMENT_STREAK_THRESHOLD) {
       setEasyStreak(nextEasyStreak);
@@ -349,23 +578,18 @@ export function ReadingPracticeSession({
       }
 
       const nextIndex = sentenceIndex + 1;
-      if (remainingCount > 0 && response.sentences.length > 0 && !response.isDailyLimitReached) {
-        setSentences((current) => [
-          ...current.slice(0, nextIndex),
-          ...response.sentences,
-        ]);
-        setSentenceIndex(nextIndex);
+      const canContinueWithAdjustedDeck =
+        remainingCount > 0 && response.sentences.length > 0 && !response.isDailyLimitReached;
+
+      setSentenceIndex(nextIndex);
+      if (canContinueWithAdjustedDeck) {
+        setSentences((current) => [...current.slice(0, nextIndex), ...response.sentences]);
       } else {
-        setSentenceIndex(nextIndex);
         await submitReadingCompletion(nextIndex);
       }
     } catch (requestError) {
       if (isMountedRef.current) {
-        setActionError(
-          requestError instanceof Error
-            ? requestError.message
-            : 'Okuma seviyesi güncellenemedi.'
-        );
+        setActionError(getErrorMessage(requestError, 'Okuma seviyesi güncellenemedi.'));
       }
     } finally {
       if (isMountedRef.current) {
@@ -428,168 +652,40 @@ export function ReadingPracticeSession({
   );
 
   if (sentences.length === 0) {
-    if (isDailyLimitReached) {
-      return (
-        <View style={[styles.centerState, { backgroundColor: theme.background }]}>
-          <View
-            style={[
-              styles.emptyStateCard,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}>
-            <View style={[styles.emptyStateIcon, { backgroundColor: theme.warningSoft }]}>
-              <Ionicons name="lock-closed" size={32} color="#d97706" />
-            </View>
-            <Text style={[styles.stateTitle, { color: theme.text }]}>
-              Günlük okuma sınırı doldu
-            </Text>
-            <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
-              Bugünkü {dailyLimit} cümlelik okuma pratiği hakkını ({dailyUsedCount}/{dailyLimit}) tamamladın. Daha fazlası için Premium&apos;a yükseltmelisin.
-            </Text>
-            <Pressable
-              style={[styles.premiumActionButton, styles.fullWidthButton]}
-              onPress={() => setIsPremiumModalVisible(true)}>
-              <Ionicons name="lock-open-outline" size={18} color="#ffffff" />
-              <Text style={styles.primaryButtonText}>Premium&apos;a yükselt</Text>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.secondaryOutlineButton,
-                styles.fullWidthButton,
-                { borderColor: theme.border, backgroundColor: theme.surfaceAlt },
-              ]}
-              onPress={handleBack}>
-              <Text style={[styles.secondaryOutlineButtonText, { color: theme.text }]}>
-                Pratik sayfasına dön
-              </Text>
-            </Pressable>
-          </View>
-          {premiumModal}
-        </View>
-      );
-    }
-
     return (
-      <View style={[styles.centerState, { backgroundColor: theme.background }]}>
-        <View
-          style={[
-            styles.emptyStateCard,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}>
-          <View style={[styles.emptyStateIcon, { backgroundColor: theme.accentSoft }]}>
-            <Ionicons name="book-outline" size={32} color={theme.accent} />
-          </View>
-          <Text style={[styles.stateTitle, { color: theme.text }]}>
-            Okunacak cümle bulunamadı
-          </Text>
-          <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
-            Şu anda okuma destesi için uygun kayıt bulunmuyor.
-          </Text>
-          <Pressable style={styles.primaryButton} onPress={handleBack}>
-            <Text style={styles.primaryButtonText}>Seçeneklere dön</Text>
-          </Pressable>
-        </View>
-      </View>
+      <ReadingEmptyState
+        isDailyLimitReached={isDailyLimitReached}
+        dailyLimit={dailyLimit}
+        dailyUsedCount={dailyUsedCount}
+        theme={theme}
+        onOpenPremium={() => setIsPremiumModalVisible(true)}
+        onBack={handleBack}
+        premiumModal={premiumModal}
+      />
     );
   }
 
   const isSessionFinished = sentenceIndex >= sentences.length;
   if (isSessionFinished) {
     return (
-      <View style={[styles.centerState, { backgroundColor: theme.background }]}>
-        <View
-          style={[
-            styles.completionCard,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}>
-          <View style={styles.completionIcon}>
-            <Ionicons name="checkmark" size={44} color="#ffffff" />
-          </View>
-          <Text style={[styles.stateTitle, { color: theme.text }]}>
-            Okuma tamamlandı
-          </Text>
-          <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
-            {sentences.length} cümle okudun · Bugün {dailyUsedCount}/{dailyLimit}
-          </Text>
-          <View
-            style={[
-              styles.completionLevelBadge,
-              { backgroundColor: theme.accentSoft, borderColor: theme.accentMuted },
-            ]}>
-            <Text style={[styles.completionLevelText, { color: theme.accent }]}>
-              Güncel seviye: {currentLevel}
-            </Text>
-          </View>
-          {reward ? (
-            <View style={[styles.rewardBadge, { backgroundColor: theme.warningSoft }]}>
-              <Ionicons name="flame" size={18} color="#ea580c" />
-              <Text style={styles.rewardText}>
-                {reward.currentStreakDays} günlük seri
-              </Text>
-            </View>
-          ) : null}
-          {activityError && !reward ? (
-            <>
-              <Text style={styles.errorText}>{activityError}</Text>
-              <Pressable
-                style={[
-                  styles.primaryButton,
-                  styles.fullWidthButton,
-                  submittingActivity ? styles.buttonDisabled : null,
-                ]}
-                onPress={() => void submitReadingCompletion(sentences.length)}
-                disabled={submittingActivity}>
-                <Text style={styles.primaryButtonText}>
-                  {submittingActivity ? 'Kaydediliyor...' : 'Aktiviteyi tekrar kaydet'}
-                </Text>
-              </Pressable>
-            </>
-          ) : null}
-          {isDailyLimitReached ? (
-            <Pressable
-              style={[
-                styles.limitLockBanner,
-                {
-                  backgroundColor: theme.warningSoft,
-                  borderColor: isDarkMode ? '#78350f' : '#fde68a',
-                },
-              ]}
-              onPress={() => setIsPremiumModalVisible(true)}>
-              <View style={styles.limitLockIconWrap}>
-                <Ionicons name="lock-closed" size={20} color="#d97706" />
-              </View>
-              <View style={styles.limitLockCopy}>
-                <Text style={[styles.limitLockTitle, { color: theme.text }]}>
-                  Günlük {dailyLimit} cümle sınırına ulaştın
-                </Text>
-                <Text style={[styles.limitLockText, { color: theme.muted }]}>
-                  Daha fazla okuma pratiği için Premium&apos;a yükseltmelisin.
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#d97706" />
-            </Pressable>
-          ) : (
-            <Pressable
-              style={[styles.primaryButton, styles.fullWidthButton]}
-              onPress={() => void loadDeck()}>
-              <Text style={styles.primaryButtonText}>
-                Yeni deste başlat ({dailyRemainingCount} cümle kaldı)
-              </Text>
-            </Pressable>
-          )}
-          <Pressable
-            style={[
-              styles.secondaryOutlineButton,
-              styles.fullWidthButton,
-              { borderColor: theme.border, backgroundColor: theme.surfaceAlt },
-            ]}
-            onPress={handleBack}>
-            <Text style={[styles.secondaryOutlineButtonText, { color: theme.text }]}>
-              Pratik sayfasına geri dön
-            </Text>
-          </Pressable>
-        </View>
-        {premiumModal}
-      </View>
+      <ReadingCompletedState
+        sentencesCount={sentences.length}
+        dailyUsedCount={dailyUsedCount}
+        dailyLimit={dailyLimit}
+        dailyRemainingCount={dailyRemainingCount}
+        currentLevel={currentLevel}
+        reward={reward}
+        activityError={activityError}
+        submittingActivity={submittingActivity}
+        isDailyLimitReached={isDailyLimitReached}
+        isDarkMode={isDarkMode}
+        theme={theme}
+        onRetrySubmit={() => void submitReadingCompletion(sentences.length)}
+        onOpenPremium={() => setIsPremiumModalVisible(true)}
+        onStartNewDeck={() => void loadDeck()}
+        onBack={handleBack}
+        premiumModal={premiumModal}
+      />
     );
   }
 

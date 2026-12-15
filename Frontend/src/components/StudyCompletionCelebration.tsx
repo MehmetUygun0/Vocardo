@@ -357,6 +357,13 @@ export function StudyCompletionCelebration({
     ],
   };
 
+  const statusMessage = submittingResults
+    ? 'İlerlemen kaydediliyor...'
+    : submitError || 'İlerlemen kaydedildi, yarın görüşmek üzere!';
+
+  const actionLabel = submitError ? 'Tekrar gönder' : 'Devam et';
+  const handleActionPress = submitError ? onRetrySubmit : onBack;
+
   return (
     <ScrollView
       contentContainerStyle={styles.scrollContent}
@@ -478,34 +485,19 @@ export function StudyCompletionCelebration({
             styles.statusText,
             { color: submitError ? theme.danger : theme.muted },
           ]}>
-          {submittingResults
-            ? 'İlerlemen kaydediliyor...'
-            : submitError
-              ? submitError
-              : 'İlerlemen kaydedildi, yarın görüşmek üzere!'}
+          {statusMessage}
         </Text>
 
-        {!submittingResults && submitError ? (
+        {submittingResults ? null : (
           <Pressable
             style={({ pressed }) => [
               styles.actionButton,
               { backgroundColor: theme.accent, opacity: pressed ? 0.86 : 1 },
             ]}
-            onPress={onRetrySubmit}>
-            <Text style={styles.actionButtonText}>Tekrar gönder</Text>
+            onPress={handleActionPress}>
+            <Text style={styles.actionButtonText}>{actionLabel}</Text>
           </Pressable>
-        ) : null}
-
-        {!submittingResults && !submitError ? (
-          <Pressable
-            style={({ pressed }) => [
-              styles.actionButton,
-              { backgroundColor: theme.accent, opacity: pressed ? 0.86 : 1 },
-            ]}
-            onPress={onBack}>
-            <Text style={styles.actionButtonText}>Devam et</Text>
-          </Pressable>
-        ) : null}
+        )}
       </Animated.View>
     </ScrollView>
   );
