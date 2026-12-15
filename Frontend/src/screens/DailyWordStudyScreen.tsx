@@ -119,6 +119,479 @@ const answerSwipeThreshold = screenWidth * 0.2;
 const velocityThreshold = 0.28;
 const cardExitDistance = screenWidth * 1.18;
 
+function resolveDecisionLabel(
+  isFlipped: boolean,
+  known: boolean,
+  badgeLabel?: DecisionLabel
+): DecisionLabel {
+  if (badgeLabel) {
+    return badgeLabel;
+  }
+  if (isFlipped) {
+    return 'SONRAKİ';
+  }
+  return known ? 'BİLİYORUM' : 'BİLMİYORUM';
+}
+
+function getDecisionBadgeStyle(label: DecisionLabel) {
+  if (label === 'BİLİYORUM') {
+    return styles.knownBadge;
+  }
+  return label === 'SONRAKİ' ? styles.nextBadge : styles.unknownBadge;
+}
+
+function getPreviousButtonOpacity(canGoPrevious: boolean, pressed: boolean): number {
+  if (!canGoPrevious) {
+    return 0.5;
+  }
+  return pressed ? 0.8 : 1;
+}
+
+type StudyStatusViewProps = {
+  loading: boolean;
+  error: string;
+  isEmpty: boolean;
+  theme: ReturnType<typeof getAppTheme>;
+};
+
+function StudyStatusView({ loading, error, isEmpty, theme }: StudyStatusViewProps) {
+  if (loading) {
+    return (
+      <View style={styles.centerState}>
+        <Text style={[styles.stateTitle, { color: theme.text }]}>Kelimeler yükleniyor...</Text>
+        <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
+          Çalışma kartların hazırlanıyor.
+        </Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.centerState}>
+        <Text style={[styles.stateTitle, { color: theme.text }]}>Günlük kelimeler yüklenemedi</Text>
+        <Text style={[styles.stateSubtitle, { color: theme.muted }]}>{error}</Text>
+      </View>
+    );
+  }
+
+  if (isEmpty) {
+    return (
+      <View style={styles.centerState}>
+        <Text style={[styles.stateTitle, { color: theme.text }]}>Bugün için kelime bulunamadı</Text>
+        <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
+          Daha sonra tekrar deneyebilirsin.
+        </Text>
+      </View>
+    );
+  }
+
+  return null;
+}
+
+type TutorialCompletedCardProps = {
+  theme: ReturnType<typeof getAppTheme>;
+  onFinishTutorial?: (startRealStudy: boolean) => void;
+};
+
+function TutorialCompletedCard({ theme, onFinishTutorial }: TutorialCompletedCardProps) {
+  return (
+    <View style={styles.centerState}>
+      <View
+        style={[
+          styles.tutorialCompleteCard,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}>
+        <View style={[styles.tutorialCompleteIcon, { backgroundColor: theme.accentSoft }]}>
+          <Ionicons name="checkmark-done" size={38} color={theme.accent} />
+        </View>
+        <Text style={[styles.stateTitle, { color: theme.text }]}>Rehber tamamlandı!</Text>
+        <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
+          Uygulamayı ve kart kaydırma akışını öğrendin. Bu örnek kartlar gerçek ilerlemeni
+          etkilemedi. Artık hazırsın!
+        </Text>
+        <Pressable
+          style={[styles.tutorialPrimaryButton, { backgroundColor: theme.accent }]}
+          onPress={() => onFinishTutorial?.(false)}>
+          <Text style={styles.tutorialPrimaryButtonText}>Anasayfaya dön</Text>
+        </Pressable>
+        <Pressable
+          style={[
+            styles.tutorialSecondaryButton,
+            { backgroundColor: theme.surfaceSoft, borderColor: theme.border },
+          ]}
+          onPress={() => onFinishTutorial?.(true)}>
+          <Text style={[styles.tutorialSecondaryButtonText, { color: theme.accent }]}>
+            İlk gerçek çalışmaya başla
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function getSwipeMoveDecisionLabel(dx: number, isFlipped: boolean): DecisionLabel {
+  if (isFlipped) {
+    return Math.abs(dx) > 20 ? 'SONRAKİ' : '';
+  }
+  if (dx > 20) {
+    return 'BİLİYORUM';
+  }
+  return dx < -20 ? 'BİLMİYORUM' : '';
+}
+
+type SwipeReleaseAction =
+  | { type: 'know' }
+  | { type: 'flip' }
+  | { type: 'advance'; direction: 1 | -1 }
+  | { type: 'reset' };
+
+function resolveSwipeReleaseAction(
+  dx: number,
+  vx: number,
+  isFlipped: boolean
+): SwipeReleaseAction {
+  if (isFlipped) {
+    const shouldAdvance =
+      Math.abs(dx) > answerSwipeThreshold ||
+      (Math.abs(dx) > 16 && Math.abs(vx) > velocityThreshold);
+    return shouldAdvance ? { type: 'advance', direction: dx >= 0 ? 1 : -1 } : { type: 'reset' };
+  }
+
+  const shouldKnow = dx > answerSwipeThreshold || (dx > 16 && vx > velocityThreshold);
+  if (shouldKnow) {
+    return { type: 'know' };
+  }
+
+  const shouldNotKnow = dx < -answerSwipeThreshold || (dx < -16 && vx < -velocityThreshold);
+  return shouldNotKnow ? { type: 'flip' } : { type: 'reset' };
+}
+
+type StudyKeyAction = 'right-know' | 'right-next' | 'left-flip' | 'left-next' | null;
+
+function resolveStudyKeyAction(event: KeyboardEvent, isFlipped: boolean): StudyKeyAction {
+  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+    return null;
+  }
+  if (event.key === 'ArrowRight') {
+    return isFlipped ? 'right-next' : 'right-know';
+  }
+  if (event.key === 'ArrowLeft') {
+    return isFlipped ? 'left-next' : 'left-flip';
+  }
+  return null;
+}
+
+type StudyTopHeaderProps = {
+  topInset: number;
+  isTutorialMode: boolean;
+  isFinished: boolean;
+  isDarkMode: boolean;
+  theme: ReturnType<typeof getAppTheme>;
+  onBack: () => void;
+  onSkipTutorial?: () => void;
+};
+
+function StudyTopHeader({
+  topInset,
+  isTutorialMode,
+  isFinished,
+  isDarkMode,
+  theme,
+  onBack,
+  onSkipTutorial,
+}: StudyTopHeaderProps) {
+  return (
+    <View style={[styles.header, { paddingTop: topInset + 8, minHeight: 56 + topInset + 8 }]}>
+      <View style={styles.headerSide}>
+        <BackButton
+          onPress={isTutorialMode && onSkipTutorial ? onSkipTutorial : onBack}
+          isDarkMode={isDarkMode}
+        />
+      </View>
+      <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
+        {isTutorialMode ? 'Kart Rehberi' : 'Günlük kartlar'}
+      </Text>
+      <View style={[styles.headerSide, styles.headerSideRight]}>
+        {isTutorialMode && !isFinished && onSkipTutorial ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onSkipTutorial}
+            hitSlop={10}
+            style={styles.headerSkipButton}>
+            <Text style={[styles.headerSkipText, { color: theme.muted }]}>Atla</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+type StudyPreviousButtonProps = {
+  canGoPrevious: boolean;
+  theme: ReturnType<typeof getAppTheme>;
+  onPress: () => void;
+};
+
+function StudyPreviousButton({ canGoPrevious, theme, onPress }: StudyPreviousButtonProps) {
+  return (
+    <View style={styles.bottomActions}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Önceki karta dön"
+        disabled={!canGoPrevious}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.previousButton,
+          {
+            backgroundColor: canGoPrevious ? theme.surface : theme.disabled,
+            borderColor: theme.border,
+            opacity: getPreviousButtonOpacity(canGoPrevious, pressed),
+          },
+        ]}>
+        <Ionicons
+          name="arrow-undo-outline"
+          size={18}
+          color={canGoPrevious ? theme.text : theme.subtle}
+        />
+        <Text
+          style={[
+            styles.previousButtonText,
+            { color: canGoPrevious ? theme.text : theme.subtle },
+          ]}>
+          Önceki karta dön
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function dispatchStudyKeyAction(
+  action: Exclude<StudyKeyAction, null>,
+  goNext: (known: boolean, exitDirection?: 1 | -1, currentX?: number, badgeLabel?: DecisionLabel) => void,
+  animateFlip: () => void
+) {
+  if (action === 'right-know') {
+    goNext(true, 1);
+  } else if (action === 'right-next') {
+    goNext(false, 1);
+  } else if (action === 'left-flip') {
+    animateFlip();
+  } else {
+    goNext(false, -1, 0, 'SONRAKİ');
+  }
+}
+
+function dispatchSwipeReleaseAction(
+  action: SwipeReleaseAction,
+  dx: number,
+  goNext: (known: boolean, exitDirection?: 1 | -1, currentX?: number, badgeLabel?: DecisionLabel) => void,
+  animateFlip: () => void,
+  springCardToCenter: () => void
+) {
+  if (action.type === 'know') {
+    goNext(true, 1, dx);
+  } else if (action.type === 'flip') {
+    animateFlip();
+  } else if (action.type === 'advance') {
+    goNext(false, action.direction, dx, 'SONRAKİ');
+  } else {
+    springCardToCenter();
+  }
+}
+
+type StudyCardBackScrollProps = {
+  wordId: number;
+  engWordName: string;
+  turWordName: string;
+  sampleEnglish: string;
+  sampleTurkishText: string;
+  sampleSentenceSegments: { text: string; isTargetWord: boolean }[];
+  sampleEnglishFontSize: number;
+  sampleTurkishFontSize: number;
+  backEnglishFontSize: number;
+  backTurkishFontSize: number;
+  isSingleTurkishWord: boolean;
+  theme: ReturnType<typeof getAppTheme>;
+};
+
+function StudyCardBackScroll({
+  wordId,
+  engWordName,
+  turWordName,
+  sampleEnglish,
+  sampleTurkishText,
+  sampleSentenceSegments,
+  sampleEnglishFontSize,
+  sampleTurkishFontSize,
+  backEnglishFontSize,
+  backTurkishFontSize,
+  isSingleTurkishWord,
+  theme,
+}: StudyCardBackScrollProps) {
+  return (
+    <ScrollView
+      style={styles.backScroll}
+      contentContainerStyle={styles.backFace}
+      showsVerticalScrollIndicator={false}>
+      <View style={styles.backSection}>
+        <View style={styles.audioRow}>
+          <Pressable
+            style={styles.speakerButtonSmall}
+            onPress={() => speakText(sampleEnglish, 'en-US')}>
+            <Ionicons name="volume-medium-outline" size={36} color={theme.accent} />
+          </Pressable>
+          <Text
+            style={[
+              styles.sampleEnglish,
+              { color: theme.text, fontSize: sampleEnglishFontSize },
+            ]}>
+            {sampleSentenceSegments.map((segment, index) => (
+              <Text
+                key={`${wordId}-${index}`}
+                style={segment.isTargetWord ? styles.sampleTargetWord : undefined}>
+                {segment.text}
+              </Text>
+            ))}
+          </Text>
+        </View>
+        <Text
+          style={[
+            styles.sampleTurkish,
+            { color: theme.textSoft, fontSize: sampleTurkishFontSize },
+          ]}>
+          {sampleTurkishText}
+        </Text>
+      </View>
+
+      <View style={[styles.separator, { backgroundColor: theme.divider }]} />
+
+      <View style={styles.backSection}>
+        <View style={styles.audioRow}>
+          <Pressable
+            style={styles.speakerButtonSmall}
+            onPress={() => speakText(engWordName, 'en-US')}>
+            <Ionicons name="volume-medium-outline" size={36} color={theme.accent} />
+          </Pressable>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.45}
+            style={[
+              styles.wordEnglish,
+              { color: theme.text, fontSize: backEnglishFontSize },
+            ]}>
+            {engWordName}
+          </Text>
+        </View>
+        <Text
+          numberOfLines={isSingleTurkishWord ? 1 : undefined}
+          adjustsFontSizeToFit={isSingleTurkishWord}
+          minimumFontScale={0.45}
+          style={[
+            styles.wordTurkish,
+            { color: theme.textSoft, fontSize: backTurkishFontSize },
+          ]}>
+          {turWordName}
+        </Text>
+      </View>
+    </ScrollView>
+  );
+}
+
+function getWordCardMetrics(currentWord: DailyWordCard | undefined) {
+  const currentSample = currentWord?.wordSamples?.[0];
+  const sampleSentence = currentSample?.engSamples ?? 'Örnek cümle yok';
+  const sampleTurkishText = currentSample?.turSamples ?? 'Örnek cümle henüz eklenmemiş';
+  const engWordTrimmed = currentWord?.engWordName.trim() ?? '';
+  const turWordTrimmed = currentWord?.turWordName.trim() ?? '';
+  const isSingleTurkishWord = !turWordTrimmed.includes(' ');
+  const backTurkishFontSize = isSingleTurkishWord
+    ? getFitFontSize(turWordTrimmed.length, 30, 10, 16)
+    : getFitFontSize(getLongestTokenLength(turWordTrimmed), 30, 10, 18);
+  const sampleSentenceSegments = currentWord
+    ? getSentenceSegments(sampleSentence, currentWord.engWordName)
+    : [{ text: sampleSentence, isTargetWord: false }];
+
+  return {
+    currentSample,
+    sampleTurkishText,
+    isSingleTurkishWord,
+    frontWordFontSize: getFitFontSize(engWordTrimmed.length, 42, 9, 20),
+    backEnglishFontSize: getFitFontSize(engWordTrimmed.length, 32, 7, 16),
+    backTurkishFontSize,
+    sampleEnglishFontSize: getFitFontSize(getLongestTokenLength(sampleSentence), 26, 11, 17),
+    sampleTurkishFontSize: getFitFontSize(getLongestTokenLength(sampleTurkishText), 26, 13, 17),
+    sampleSentenceSegments,
+  };
+}
+
+type StudyFinishedSectionProps = {
+  isFinished: boolean;
+  isTutorialMode: boolean;
+  theme: ReturnType<typeof getAppTheme>;
+  totalCards: number;
+  knownCount: number;
+  newWordsCount: number;
+  reviewWordsCount: number;
+  submittingResults: boolean;
+  submitError: string;
+  reward: ActivityRewardResponse | null;
+  onFinishTutorial?: (startRealStudy: boolean) => void;
+  onRetrySubmit: () => void;
+  onBack: () => void;
+};
+
+function StudyFinishedSection({
+  isFinished,
+  isTutorialMode,
+  theme,
+  totalCards,
+  knownCount,
+  newWordsCount,
+  reviewWordsCount,
+  submittingResults,
+  submitError,
+  reward,
+  onFinishTutorial,
+  onRetrySubmit,
+  onBack,
+}: StudyFinishedSectionProps) {
+  if (!isFinished) {
+    return null;
+  }
+
+  if (isTutorialMode) {
+    return <TutorialCompletedCard theme={theme} onFinishTutorial={onFinishTutorial} />;
+  }
+
+  return (
+    <StudyCompletionCelebration
+      theme={theme}
+      totalCards={totalCards}
+      knownCount={knownCount}
+      newWordsCount={newWordsCount}
+      reviewWordsCount={reviewWordsCount}
+      submittingResults={submittingResults}
+      submitError={submitError}
+      reward={reward}
+      onRetrySubmit={onRetrySubmit}
+      onBack={onBack}
+    />
+  );
+}
+
+function getStudyProgressLabel(isTutorialMode: boolean, currentIndex: number, total: number): string {
+  const prefix = isTutorialMode ? 'Örnek Kart ' : '';
+  return `${prefix}${currentIndex + 1} / ${total}`;
+}
+
+function getStudyHintText(isFlipped: boolean): string {
+  return isFlipped
+    ? 'Cevabı inceledikten sonra kartı kaydırarak devam et.'
+    : 'Sağa: biliyorum ve geç · Sola: bilmiyorum ve cevabı gör.';
+}
+
 export function DailyWordStudyScreen({
   accessToken,
   words,
@@ -153,22 +626,17 @@ export function DailyWordStudyScreen({
   const pendingEntryRef = useRef(false);
 
   const currentWord = words[currentIndex];
-  const currentSample = currentWord?.wordSamples?.[0];
-  const sampleSentence = currentSample?.engSamples ?? 'Örnek cümle yok';
-  const sampleTurkishText = currentSample?.turSamples ?? 'Örnek cümle henüz eklenmemiş';
-  const engWordTrimmed = currentWord?.engWordName.trim() ?? '';
-  const turWordTrimmed = currentWord?.turWordName.trim() ?? '';
-  const isSingleTurkishWord = !turWordTrimmed.includes(' ');
-  const frontWordFontSize = getFitFontSize(engWordTrimmed.length, 42, 9, 20);
-  const backEnglishFontSize = getFitFontSize(engWordTrimmed.length, 32, 7, 16);
-  const backTurkishFontSize = isSingleTurkishWord
-    ? getFitFontSize(turWordTrimmed.length, 30, 10, 16)
-    : getFitFontSize(getLongestTokenLength(turWordTrimmed), 30, 10, 18);
-  const sampleEnglishFontSize = getFitFontSize(getLongestTokenLength(sampleSentence), 26, 11, 17);
-  const sampleTurkishFontSize = getFitFontSize(getLongestTokenLength(sampleTurkishText), 26, 13, 17);
-  const sampleSentenceSegments = currentWord
-    ? getSentenceSegments(sampleSentence, currentWord.engWordName)
-    : [{ text: sampleSentence, isTargetWord: false }];
+  const {
+    currentSample,
+    sampleTurkishText,
+    isSingleTurkishWord,
+    frontWordFontSize,
+    backEnglishFontSize,
+    backTurkishFontSize,
+    sampleEnglishFontSize,
+    sampleTurkishFontSize,
+    sampleSentenceSegments,
+  } = getWordCardMetrics(currentWord);
   const isFinished = !loading && words.length > 0 && currentIndex >= words.length;
   const knownCount = useMemo(
     () => testResults.filter((item) => item.isCorrect).length,
@@ -335,9 +803,7 @@ export function DailyWordStudyScreen({
 
       stopSpeech();
       setIsAnimating(true);
-      updateDecisionLabel(
-        badgeLabel ?? (isFlipped ? 'SONRAKİ' : known ? 'BİLİYORUM' : 'BİLMİYORUM')
-      );
+      updateDecisionLabel(resolveDecisionLabel(isFlipped, known, badgeLabel));
 
       const direction = exitDirection ?? (known ? 1 : -1);
       const remainingDistance = Math.max(0, Math.abs(direction * cardExitDistance - currentX));
@@ -385,28 +851,13 @@ export function DailyWordStudyScreen({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+      const action = resolveStudyKeyAction(event, isFlipped);
+      if (!action) {
         return;
       }
 
-      if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        if (!isFlipped) {
-          goNext(true, 1);
-        } else {
-          goNext(false, 1);
-        }
-        return;
-      }
-
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        if (!isFlipped) {
-          animateFlip();
-        } else {
-          goNext(false, -1, 0, 'SONRAKİ');
-        }
-      }
+      event.preventDefault();
+      dispatchStudyKeyAction(action, goNext, animateFlip);
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -435,26 +886,8 @@ export function DailyWordStudyScreen({
         return;
       }
 
-      if (!isFlipped) {
-        swipeX.setValue(gestureState.dx);
-
-        if (gestureState.dx > 20) {
-          updateDecisionLabel('BİLİYORUM');
-        } else if (gestureState.dx < -20) {
-          updateDecisionLabel('BİLMİYORUM');
-        } else {
-          updateDecisionLabel('');
-        }
-        return;
-      }
-
       swipeX.setValue(gestureState.dx);
-
-      if (Math.abs(gestureState.dx) > 20) {
-        updateDecisionLabel('SONRAKİ');
-      } else {
-        updateDecisionLabel('');
-      }
+      updateDecisionLabel(getSwipeMoveDecisionLabel(gestureState.dx, isFlipped));
     },
     [isAnimating, isFlipped, swipeX, updateDecisionLabel]
   );
@@ -465,38 +898,8 @@ export function DailyWordStudyScreen({
         return;
       }
 
-      if (!isFlipped) {
-        const shouldKnow =
-          gestureState.dx > answerSwipeThreshold ||
-          (gestureState.dx > 16 && gestureState.vx > velocityThreshold);
-        const shouldNotKnow =
-          gestureState.dx < -answerSwipeThreshold ||
-          (gestureState.dx < -16 && gestureState.vx < -velocityThreshold);
-
-        if (shouldKnow) {
-          goNext(true, 1, gestureState.dx);
-          return;
-        }
-
-        if (shouldNotKnow) {
-          animateFlip();
-          return;
-        }
-
-        springCardToCenter();
-        return;
-      }
-
-      const shouldAdvance =
-        Math.abs(gestureState.dx) > answerSwipeThreshold ||
-        (Math.abs(gestureState.dx) > 16 && Math.abs(gestureState.vx) > velocityThreshold);
-
-      if (shouldAdvance) {
-        goNext(false, gestureState.dx >= 0 ? 1 : -1, gestureState.dx, 'SONRAKİ');
-        return;
-      }
-
-      springCardToCenter();
+      const action = resolveSwipeReleaseAction(gestureState.dx, gestureState.vx, isFlipped);
+      dispatchSwipeReleaseAction(action, gestureState.dx, goNext, animateFlip, springCardToCenter);
     },
     [animateFlip, goNext, isAnimating, isFlipped, springCardToCenter]
   );
@@ -634,105 +1037,41 @@ export function DailyWordStudyScreen({
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + 8, minHeight: 56 + insets.top + 8 }]}>
-        <View style={styles.headerSide}>
-          <BackButton
-            onPress={() => {
-              if (isTutorialMode && onSkipTutorial) {
-                onSkipTutorial();
-                return;
-              }
-              onBack();
-            }}
-            isDarkMode={isDarkMode}
-          />
-        </View>
-        <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
-          {isTutorialMode ? 'Kart Rehberi' : 'Günlük kartlar'}
-        </Text>
-        <View style={[styles.headerSide, styles.headerSideRight]}>
-          {isTutorialMode && !isFinished && onSkipTutorial ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={onSkipTutorial}
-              hitSlop={10}
-              style={styles.headerSkipButton}>
-              <Text style={[styles.headerSkipText, { color: theme.muted }]}>Atla</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
+      <StudyTopHeader
+        topInset={insets.top}
+        isTutorialMode={isTutorialMode}
+        isFinished={isFinished}
+        isDarkMode={isDarkMode}
+        theme={theme}
+        onBack={onBack}
+        onSkipTutorial={onSkipTutorial}
+      />
 
-      {loading ? (
-        <View style={styles.centerState}>
-          <Text style={[styles.stateTitle, { color: theme.text }]}>Kelimeler yükleniyor...</Text>
-          <Text style={[styles.stateSubtitle, { color: theme.muted }]}>Çalışma kartların hazırlanıyor.</Text>
-        </View>
-      ) : null}
+      <StudyStatusView
+        loading={loading}
+        error={error}
+        isEmpty={words.length === 0}
+        theme={theme}
+      />
 
-      {!loading && error ? (
-        <View style={styles.centerState}>
-          <Text style={[styles.stateTitle, { color: theme.text }]}>Günlük kelimeler yüklenemedi</Text>
-          <Text style={[styles.stateSubtitle, { color: theme.muted }]}>{error}</Text>
-        </View>
-      ) : null}
-
-      {!loading && !error && words.length === 0 ? (
-        <View style={styles.centerState}>
-          <Text style={[styles.stateTitle, { color: theme.text }]}>Bugün için kelime bulunamadı</Text>
-          <Text style={[styles.stateSubtitle, { color: theme.muted }]}>Daha sonra tekrar deneyebilirsin.</Text>
-        </View>
-      ) : null}
-
-      {isFinished && isTutorialMode ? (
-        <View style={styles.centerState}>
-          <View
-            style={[
-              styles.tutorialCompleteCard,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}>
-            <View style={[styles.tutorialCompleteIcon, { backgroundColor: theme.accentSoft }]}>
-              <Ionicons name="checkmark-done" size={38} color={theme.accent} />
-            </View>
-            <Text style={[styles.stateTitle, { color: theme.text }]}>Rehber tamamlandı!</Text>
-            <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
-              Uygulamayı ve kart kaydırma akışını öğrendin. Bu örnek kartlar gerçek ilerlemeni
-              etkilemedi. Artık hazırsın!
-            </Text>
-            <Pressable
-              style={[styles.tutorialPrimaryButton, { backgroundColor: theme.accent }]}
-              onPress={() => onFinishTutorial?.(false)}>
-              <Text style={styles.tutorialPrimaryButtonText}>Anasayfaya dön</Text>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.tutorialSecondaryButton,
-                { backgroundColor: theme.surfaceSoft, borderColor: theme.border },
-              ]}
-              onPress={() => onFinishTutorial?.(true)}>
-              <Text style={[styles.tutorialSecondaryButtonText, { color: theme.accent }]}>
-                İlk gerçek çalışmaya başla
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : isFinished ? (
-        <StudyCompletionCelebration
-          theme={theme}
-          totalCards={words.length}
-          knownCount={knownCount}
-          newWordsCount={newWordsCount}
-          reviewWordsCount={reviewWordsCount}
-          submittingResults={submittingResults}
-          submitError={submitError}
-          reward={reward}
-          onRetrySubmit={() => {
-            hasSubmittedResults.current = true;
-            void submitFinalResults(testResults);
-          }}
-          onBack={onBack}
-        />
-      ) : null}
+      <StudyFinishedSection
+        isFinished={isFinished}
+        isTutorialMode={isTutorialMode}
+        theme={theme}
+        totalCards={words.length}
+        knownCount={knownCount}
+        newWordsCount={newWordsCount}
+        reviewWordsCount={reviewWordsCount}
+        submittingResults={submittingResults}
+        submitError={submitError}
+        reward={reward}
+        onFinishTutorial={onFinishTutorial}
+        onRetrySubmit={() => {
+          hasSubmittedResults.current = true;
+          void submitFinalResults(testResults);
+        }}
+        onBack={onBack}
+      />
 
       {!loading && !error && currentWord && !isFinished ? (
         <View
@@ -741,7 +1080,7 @@ export function DailyWordStudyScreen({
             { paddingBottom: Math.max(insets.bottom + 22, 32) },
           ]}>
           <Text style={[styles.progressText, { color: theme.muted }]}>
-            {isTutorialMode ? `Örnek Kart ${currentIndex + 1} / ${words.length}` : `${currentIndex + 1} / ${words.length}`}
+            {getStudyProgressLabel(isTutorialMode, currentIndex, words.length)}
           </Text>
 
           {tutorialGuidance ? (
@@ -783,15 +1122,7 @@ export function DailyWordStudyScreen({
               ]}
               {...panResponder.panHandlers}>
               {decisionLabel ? (
-                <View
-                  style={[
-                    styles.decisionBadge,
-                    decisionLabel === 'BİLİYORUM'
-                      ? styles.knownBadge
-                      : decisionLabel === 'SONRAKİ'
-                        ? styles.nextBadge
-                        : styles.unknownBadge,
-                  ]}>
+                <View style={[styles.decisionBadge, getDecisionBadgeStyle(decisionLabel)]}>
                   <Text style={styles.decisionBadgeText}>{decisionLabel}</Text>
                 </View>
               ) : null}
@@ -829,114 +1160,35 @@ export function DailyWordStudyScreen({
                   backFaceStyle,
                   { zIndex: isFlipped ? 1 : 0 },
                 ]}>
-                <ScrollView
-                  style={styles.backScroll}
-                  contentContainerStyle={styles.backFace}
-                  showsVerticalScrollIndicator={false}>
-                  <View style={styles.backSection}>
-                    <View style={styles.audioRow}>
-                      <Pressable
-                        style={styles.speakerButtonSmall}
-                        onPress={() =>
-                          speakText(currentSample?.engSamples ?? 'No example sentence', 'en-US')
-                        }>
-                        <Ionicons name="volume-medium-outline" size={36} color={theme.accent} />
-                      </Pressable>
-                      <Text
-                        style={[
-                          styles.sampleEnglish,
-                          { color: theme.text, fontSize: sampleEnglishFontSize },
-                        ]}>
-                        {sampleSentenceSegments.map((segment, index) => (
-                          <Text
-                            key={`${currentWord.wordId}-${index}`}
-                            style={segment.isTargetWord ? styles.sampleTargetWord : undefined}>
-                            {segment.text}
-                          </Text>
-                        ))}
-                      </Text>
-                    </View>
-                    <Text
-                      style={[
-                        styles.sampleTurkish,
-                        { color: theme.textSoft, fontSize: sampleTurkishFontSize },
-                      ]}>
-                      {sampleTurkishText}
-                    </Text>
-                  </View>
-
-                  <View style={[styles.separator, { backgroundColor: theme.divider }]} />
-
-                  <View style={styles.backSection}>
-                    <View style={styles.audioRow}>
-                      <Pressable
-                        style={styles.speakerButtonSmall}
-                        onPress={() => speakText(currentWord.engWordName, 'en-US')}>
-                        <Ionicons name="volume-medium-outline" size={36} color={theme.accent} />
-                      </Pressable>
-                      <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.45}
-                        style={[
-                          styles.wordEnglish,
-                          { color: theme.text, fontSize: backEnglishFontSize },
-                        ]}>
-                        {currentWord.engWordName}
-                      </Text>
-                    </View>
-                    <Text
-                      numberOfLines={isSingleTurkishWord ? 1 : undefined}
-                      adjustsFontSizeToFit={isSingleTurkishWord}
-                      minimumFontScale={0.45}
-                      style={[
-                        styles.wordTurkish,
-                        { color: theme.textSoft, fontSize: backTurkishFontSize },
-                      ]}>
-                      {currentWord.turWordName}
-                    </Text>
-                  </View>
-                </ScrollView>
+                <StudyCardBackScroll
+                  wordId={currentWord.wordId}
+                  engWordName={currentWord.engWordName}
+                  turWordName={currentWord.turWordName}
+                  sampleEnglish={currentSample?.engSamples ?? 'No example sentence'}
+                  sampleTurkishText={sampleTurkishText}
+                  sampleSentenceSegments={sampleSentenceSegments}
+                  sampleEnglishFontSize={sampleEnglishFontSize}
+                  sampleTurkishFontSize={sampleTurkishFontSize}
+                  backEnglishFontSize={backEnglishFontSize}
+                  backTurkishFontSize={backTurkishFontSize}
+                  isSingleTurkishWord={isSingleTurkishWord}
+                  theme={theme}
+                />
               </Animated.View>
             </Animated.View>
           </View>
 
           <View style={styles.hintRow}>
             <Text style={[styles.hintText, { color: theme.muted }]}>
-              {!isFlipped
-                ? 'Sağa: biliyorum ve geç · Sola: bilmiyorum ve cevabı gör.'
-                : 'Cevabı inceledikten sonra kartı kaydırarak devam et.'}
+              {getStudyHintText(isFlipped)}
             </Text>
           </View>
 
-          <View style={styles.bottomActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Önceki karta dön"
-              disabled={!canGoPrevious}
-              onPress={goPrevious}
-              style={({ pressed }) => [
-                styles.previousButton,
-                {
-                  backgroundColor: canGoPrevious ? theme.surface : theme.disabled,
-                  borderColor: theme.border,
-                  opacity: !canGoPrevious ? 0.5 : pressed ? 0.8 : 1,
-                },
-              ]}>
-              <Ionicons
-                name="arrow-undo-outline"
-                size={18}
-                color={canGoPrevious ? theme.text : theme.subtle}
-              />
-              <Text
-                style={[
-                  styles.previousButtonText,
-                  { color: canGoPrevious ? theme.text : theme.subtle },
-                ]}>
-                Önceki karta dön
-              </Text>
-            </Pressable>
-          </View>
+          <StudyPreviousButton
+            canGoPrevious={canGoPrevious}
+            theme={theme}
+            onPress={goPrevious}
+          />
         </View>
       ) : null}
     </View>

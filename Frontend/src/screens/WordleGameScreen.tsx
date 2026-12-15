@@ -151,6 +151,230 @@ function getCellVisuals(
   };
 }
 
+function resolveKeyboardEventKey(event: KeyboardEvent): string | null {
+  if (event.ctrlKey || event.metaKey || event.altKey) {
+    return null;
+  }
+  if (event.key === 'Enter') {
+    return 'ENTER';
+  }
+  if (event.key === 'Backspace') {
+    return 'BACK';
+  }
+  if (event.code === 'KeyI') {
+    return 'I';
+  }
+  const normalizedKey = toAsciiUpper(event.key);
+  return /^[A-Z]$/.test(normalizedKey) ? normalizedKey : null;
+}
+
+function getKeyboardKeyBackgroundStyle(
+  key: string,
+  isRowReadyToSubmit: boolean,
+  letterState: LetterState | undefined
+) {
+  if (key === 'ENTER' && isRowReadyToSubmit) {
+    return styles.keyEnterReady;
+  }
+  if (letterState === 'correct') {
+    return styles.keyCorrect;
+  }
+  if (letterState === 'present') {
+    return styles.keyPresent;
+  }
+  if (letterState === 'absent') {
+    return styles.keyAbsent;
+  }
+  return styles.keyDefault;
+}
+
+type WordleKeyboardProps = {
+  keyboardLetterStates: Map<string, LetterState>;
+  isRowReadyToSubmit: boolean;
+  onKeyPress: (key: string) => void;
+};
+
+function WordleKeyboard({
+  keyboardLetterStates,
+  isRowReadyToSubmit,
+  onKeyPress,
+}: WordleKeyboardProps) {
+  return (
+    <View style={styles.keyboardWrap}>
+      {KEYBOARD_ROWS.map((row, rowIndex) => (
+        <View key={`keyboard-row-${rowIndex}`} style={styles.keyboardRow}>
+          {row.map((key) => {
+            const isActionKey = key === 'ENTER' || key === 'BACK';
+            const letterState = isActionKey ? undefined : keyboardLetterStates.get(key);
+            const keyBackgroundStyle = getKeyboardKeyBackgroundStyle(
+              key,
+              isRowReadyToSubmit,
+              letterState
+            );
+
+            return (
+              <Pressable
+                key={`${key}-${letterState ?? 'default'}`}
+                style={[
+                  styles.keyButton,
+                  isActionKey ? styles.keyWide : null,
+                  keyBackgroundStyle,
+                ]}
+                onPress={() => onKeyPress(key)}>
+                {key === 'BACK' ? (
+                  <Ionicons name="backspace-outline" size={20} color="#ffffff" />
+                ) : (
+                  <Text style={styles.keyText}>{key}</Text>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function buildWordleRows(
+  wordLength: number,
+  evaluations: EvaluatedLetter[][],
+  guessesCount: number,
+  currentGuess: string
+): BoardCell[][] {
+  if (!wordLength) {
+    return [];
+  }
+
+  return Array.from({ length: MAX_ATTEMPTS }, (_, rowIndex) => {
+    const evaluatedRow = evaluations[rowIndex];
+    if (evaluatedRow && evaluatedRow.length === wordLength) {
+      return evaluatedRow.map((item) => ({ letter: item.letter, state: item.state }));
+    }
+
+    if (rowIndex === guessesCount) {
+      const activeLetters = Array.from(currentGuess);
+      return Array.from({ length: wordLength }, (_, colIndex) => ({
+        letter: activeLetters[colIndex] ?? '',
+        state: undefined,
+      }));
+    }
+
+    return Array.from({ length: wordLength }, () => ({ letter: '', state: undefined }));
+  });
+}
+
+type WordleGameOverOverlayProps = {
+  isDarkMode: boolean;
+  isWon: boolean;
+  answer: string;
+  guessesCount: number;
+  theme: AppTheme;
+  onPlayAgain: () => void;
+  onChangeLength: () => void;
+  onBack: () => void;
+};
+
+function WordleGameOverOverlay({
+  isDarkMode,
+  isWon,
+  answer,
+  guessesCount,
+  theme,
+  onPlayAgain,
+  onChangeLength,
+  onBack,
+}: WordleGameOverOverlayProps) {
+  return (
+    <View style={styles.overlayWrap}>
+      <BlurView intensity={32} tint={isDarkMode ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+      <View
+        style={[
+          styles.overlayTint,
+          { backgroundColor: isDarkMode ? 'rgba(2, 6, 23, 0.58)' : 'rgba(238, 244, 255, 0.22)' },
+        ]}
+      />
+      <View style={[styles.gameOverWrap, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Text style={[styles.gameOverTitle, { color: theme.text }]}>
+          {isWon ? 'Tebrikler, doğru bildin!' : 'Hakların bitti'}
+        </Text>
+        <Text style={[styles.gameOverAnswer, { color: theme.muted }]}>
+          Kelime: <Text style={styles.gameOverAnswerStrong}>{answer}</Text>
+        </Text>
+        {isWon ? (
+          <Text style={[styles.gameOverStats, { color: theme.accent }]}>
+            {guessesCount} / {MAX_ATTEMPTS} denemede buldun
+          </Text>
+        ) : null}
+        <View style={styles.gameOverButtonRow}>
+          <Pressable style={styles.playAgainButton} onPress={onPlayAgain}>
+            <Text style={styles.playAgainButtonText}>Tekrar oyna</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.backHomeButton, { backgroundColor: theme.surfaceSoft }]}
+            onPress={onChangeLength}>
+            <Text style={[styles.backHomeButtonText, { color: theme.text }]}>
+              Harf sayısını değiştir
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.backHomeButton, { backgroundColor: theme.surfaceSoft }]}
+            onPress={onBack}>
+            <Text style={[styles.backHomeButtonText, { color: theme.muted }]}>
+              Ana sayfaya dön
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+type WordleStatusViewProps = {
+  loading: boolean;
+  error: string;
+  theme: AppTheme;
+  onRetry: () => void;
+  onChangeLength: () => void;
+};
+
+function WordleStatusView({
+  loading,
+  error,
+  theme,
+  onRetry,
+  onChangeLength,
+}: WordleStatusViewProps) {
+  if (loading) {
+    return (
+      <View style={styles.centerState}>
+        <Text style={[styles.stateTitle, { color: theme.text }]}>Oyun hazırlanıyor...</Text>
+        <Text style={[styles.stateSubtitle, { color: theme.muted }]}>Yeni kelime seçiliyor.</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.centerState}>
+        <Text style={[styles.stateTitle, { color: theme.text }]}>Oyun başlatılamadı</Text>
+        <Text style={[styles.stateSubtitle, { color: theme.muted }]}>{error}</Text>
+        <Pressable style={styles.retryButton} onPress={onRetry}>
+          <Text style={styles.retryButtonText}>Tekrar dene</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.changeLengthButton, { borderColor: theme.border }]}
+          onPress={onChangeLength}>
+          <Text style={[styles.changeLengthButtonText, { color: theme.muted }]}>
+            Harf sayısını değiştir
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return null;
+}
+
 export function WordleGameScreen({ accessToken, isDarkMode = false, onBack }: WordleGameScreenProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -297,32 +521,10 @@ export function WordleGameScreen({ accessToken, isDarkMode = false, onBack }: Wo
     }
 
     const handleWindowKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) {
-        return;
-      }
-
-      if (event.key === 'Enter') {
+      const mappedKey = resolveKeyboardEventKey(event);
+      if (mappedKey) {
         event.preventDefault();
-        handleKeyPress('ENTER');
-        return;
-      }
-
-      if (event.key === 'Backspace') {
-        event.preventDefault();
-        handleKeyPress('BACK');
-        return;
-      }
-
-      if (event.code === 'KeyI') {
-        event.preventDefault();
-        handleKeyPress('I');
-        return;
-      }
-
-      const normalizedKey = toAsciiUpper(event.key);
-      if (/^[A-Z]$/.test(normalizedKey)) {
-        event.preventDefault();
-        handleKeyPress(normalizedKey);
+        handleKeyPress(mappedKey);
       }
     };
 
@@ -332,35 +534,10 @@ export function WordleGameScreen({ accessToken, isDarkMode = false, onBack }: Wo
     };
   }, [answer, error, handleKeyPress, isGameOver, loading]);
 
-  const rows: BoardCell[][] = useMemo(() => {
-    if (!wordLength) {
-      return [];
-    }
-
-    return Array.from({ length: MAX_ATTEMPTS }, (_, rowIndex) => {
-      const evaluatedRow = evaluations[rowIndex];
-
-      if (evaluatedRow && evaluatedRow.length === wordLength) {
-        return evaluatedRow.map((item) => ({
-          letter: item.letter,
-          state: item.state,
-        }));
-      }
-
-      if (rowIndex === guesses.length) {
-        const activeLetters = Array.from(currentGuess);
-        return Array.from({ length: wordLength }, (_, colIndex) => ({
-          letter: activeLetters[colIndex] ?? '',
-          state: undefined,
-        }));
-      }
-
-      return Array.from({ length: wordLength }, () => ({
-        letter: '',
-        state: undefined,
-      }));
-    });
-  }, [currentGuess, evaluations, guesses.length, wordLength]);
+  const rows: BoardCell[][] = useMemo(
+    () => buildWordleRows(wordLength, evaluations, guesses.length, currentGuess),
+    [currentGuess, evaluations, guesses.length, wordLength]
+  );
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
@@ -383,29 +560,17 @@ export function WordleGameScreen({ accessToken, isDarkMode = false, onBack }: Wo
         </View>
       </View>
 
-      {loading ? (
-        <View style={styles.centerState}>
-          <Text style={[styles.stateTitle, { color: theme.text }]}>Oyun hazırlanıyor...</Text>
-          <Text style={[styles.stateSubtitle, { color: theme.muted }]}>Yeni kelime seçiliyor.</Text>
-        </View>
-      ) : null}
-
-      {!loading && error ? (
-        <View style={styles.centerState}>
-          <Text style={[styles.stateTitle, { color: theme.text }]}>Oyun başlatılamadı</Text>
-          <Text style={[styles.stateSubtitle, { color: theme.muted }]}>{error}</Text>
-          <Pressable
-            style={styles.retryButton}
-            onPress={() => selectedWordLength && void loadNewGame(selectedWordLength)}>
-            <Text style={styles.retryButtonText}>Tekrar dene</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.changeLengthButton, { borderColor: theme.border }]}
-            onPress={openLengthSelector}>
-            <Text style={[styles.changeLengthButtonText, { color: theme.muted }]}>Harf sayısını değiştir</Text>
-          </Pressable>
-        </View>
-      ) : null}
+      <WordleStatusView
+        loading={loading}
+        error={error}
+        theme={theme}
+        onRetry={() => {
+          if (selectedWordLength) {
+            void loadNewGame(selectedWordLength);
+          }
+        }}
+        onChangeLength={openLengthSelector}
+      />
 
       {!loading && !error && !answer ? (
         <View style={styles.lengthSelectorWrap}>
@@ -507,94 +672,35 @@ export function WordleGameScreen({ accessToken, isDarkMode = false, onBack }: Wo
           </ScrollView>
 
           <View style={[styles.footerArea, { paddingBottom: Math.max(insets.bottom + 18, 32) }]}>
-            {feedback ? (
-              <Text style={styles.feedbackText}>{feedback}</Text>
-            ) : isRowReadyToSubmit && !isGameOver ? (
+            {feedback ? <Text style={styles.feedbackText}>{feedback}</Text> : null}
+            {!feedback && isRowReadyToSubmit && !isGameOver ? (
               <Text style={[styles.readyHintText, { color: theme.accent }]}>
                 Kontrol etmek için ENTER tuşuna bas
               </Text>
             ) : null}
 
-            <View style={styles.keyboardWrap}>
-              {KEYBOARD_ROWS.map((row, rowIndex) => (
-                <View key={`keyboard-row-${rowIndex}`} style={styles.keyboardRow}>
-                  {row.map((key) => {
-                    const letterState =
-                      key === 'ENTER' || key === 'BACK' ? undefined : keyboardLetterStates.get(key);
-
-                    const keyBackgroundStyle =
-                      key === 'ENTER' && isRowReadyToSubmit
-                        ? styles.keyEnterReady
-                        : letterState === 'correct'
-                          ? styles.keyCorrect
-                          : letterState === 'present'
-                            ? styles.keyPresent
-                            : letterState === 'absent'
-                              ? styles.keyAbsent
-                              : styles.keyDefault;
-
-                    return (
-                      <Pressable
-                        key={`${key}-${letterState ?? 'default'}`}
-                        style={[
-                          styles.keyButton,
-                          key === 'ENTER' || key === 'BACK' ? styles.keyWide : null,
-                          keyBackgroundStyle,
-                        ]}
-                        onPress={() => handleKeyPress(key)}>
-                        {key === 'BACK' ? (
-                          <Ionicons name="backspace-outline" size={20} color="#ffffff" />
-                        ) : (
-                          <Text style={styles.keyText}>{key}</Text>
-                        )}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ))}
-            </View>
+            <WordleKeyboard
+              keyboardLetterStates={keyboardLetterStates}
+              isRowReadyToSubmit={isRowReadyToSubmit}
+              onKeyPress={handleKeyPress}
+            />
           </View>
 
           {isGameOver ? (
-            <View style={styles.overlayWrap}>
-              <BlurView intensity={32} tint={isDarkMode ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-              <View
-                style={[
-                  styles.overlayTint,
-                  { backgroundColor: isDarkMode ? 'rgba(2, 6, 23, 0.58)' : 'rgba(238, 244, 255, 0.22)' },
-                ]}
-              />
-              <View style={[styles.gameOverWrap, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <Text style={[styles.gameOverTitle, { color: theme.text }]}>
-                  {isWon ? 'Tebrikler, doğru bildin!' : 'Hakların bitti'}
-                </Text>
-                <Text style={[styles.gameOverAnswer, { color: theme.muted }]}>
-                  Kelime: <Text style={styles.gameOverAnswerStrong}>{answer}</Text>
-                </Text>
-                {isWon ? (
-                  <Text style={[styles.gameOverStats, { color: theme.accent }]}>
-                    {guesses.length} / {MAX_ATTEMPTS} denemede buldun
-                  </Text>
-                ) : null}
-                <View style={styles.gameOverButtonRow}>
-                  <Pressable
-                    style={styles.playAgainButton}
-                    onPress={() => selectedWordLength && void loadNewGame(selectedWordLength)}>
-                    <Text style={styles.playAgainButtonText}>Tekrar oyna</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.backHomeButton, { backgroundColor: theme.surfaceSoft }]}
-                    onPress={openLengthSelector}>
-                    <Text style={[styles.backHomeButtonText, { color: theme.text }]}>Harf sayısını değiştir</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.backHomeButton, { backgroundColor: theme.surfaceSoft }]}
-                    onPress={onBack}>
-                    <Text style={[styles.backHomeButtonText, { color: theme.muted }]}>Ana sayfaya dön</Text>
-                  </Pressable>
-                </View>
-              </View>
-            </View>
+            <WordleGameOverOverlay
+              isDarkMode={isDarkMode}
+              isWon={isWon}
+              answer={answer}
+              guessesCount={guesses.length}
+              theme={theme}
+              onPlayAgain={() => {
+                if (selectedWordLength) {
+                  void loadNewGame(selectedWordLength);
+                }
+              }}
+              onChangeLength={openLengthSelector}
+              onBack={onBack}
+            />
           ) : null}
         </>
       ) : null}

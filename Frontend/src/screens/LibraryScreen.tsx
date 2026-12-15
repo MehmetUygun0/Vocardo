@@ -62,7 +62,11 @@ const CEFR_LEVELS: { code: string; label: string; totalWords: number }[] = [
 const TOTAL_LEARNING_STEPS = 6;
 const STEP_SEGMENTS = [1, 2, 3, 4, 5, 6];
 
-function splitStoryIntoSentences(story: string) {
+function splitStoryIntoSentences(story?: string | null) {
+  if (typeof story !== 'string' || !story.trim()) {
+    return [];
+  }
+
   return story
     .replace(/\s+/g, ' ')
     .split(/(?<=[.!?])\s+/)
@@ -115,7 +119,7 @@ function AnimatedParagraphCard({ story, theme, fontMultiplier }: AnimatedParagra
             lineHeight: 31 * fontMultiplier,
           },
         ]}>
-        {story.replace(/\s+/g, ' ').trim()}
+        {(typeof story === 'string' ? story : '').replace(/\s+/g, ' ').trim()}
       </Text>
     </Animated.View>
   );
@@ -237,6 +241,566 @@ function getStepLabel(word: LibraryWordItem) {
   return `Adım ${word.currentStep}/${TOTAL_LEARNING_STEPS}`;
 }
 
+const LIBRARY_SECTION_INDEX: Record<LibrarySection, number> = {
+  words: 0,
+  stories: 1,
+  sentences: 2,
+};
+
+const LIBRARY_SECTION_TITLES: Record<LibrarySection, string> = {
+  words: 'Seviyelere göre kelimeler',
+  stories: 'Geçmiş hikâyelerim',
+  sentences: 'Okuma cümleleri',
+};
+
+function getWordStepStatusColor(word: LibraryWordItem, theme: ReturnType<typeof getAppTheme>) {
+  if (word.isLearned) {
+    return theme.success;
+  }
+  return word.hasProgress ? theme.accent : theme.subtle;
+}
+
+type LibraryLevelAccordionBodyProps = {
+  code: string;
+  levelData: LibraryWordsResponse | undefined;
+  isLoading: boolean;
+  levelError: string | undefined;
+  isDarkMode: boolean;
+  fontMultiplier: number;
+  theme: ReturnType<typeof getAppTheme>;
+  onRetry: (code: string) => void;
+  onOpenPremium: () => void;
+};
+
+function LibraryLevelAccordionBody({
+  code,
+  levelData,
+  isLoading,
+  levelError,
+  isDarkMode,
+  fontMultiplier,
+  theme,
+  onRetry,
+  onOpenPremium,
+}: LibraryLevelAccordionBodyProps) {
+  const lockedRemainingCount = levelData
+    ? Math.max(0, levelData.totalWordsInLevel - levelData.words.length)
+    : 0;
+  const unfilledSegmentColor = isDarkMode ? theme.surfaceSoft : '#e2e8f0';
+
+  return (
+    <View style={[styles.accordionBody, { borderTopColor: theme.divider }]}>
+      {isLoading && !levelData ? (
+        <View style={styles.levelStateBox}>
+          <ActivityIndicator color={theme.accent} />
+          <Text style={[styles.levelStateText, { color: theme.muted }]}>
+            {code} kelimeleri yükleniyor...
+          </Text>
+        </View>
+      ) : null}
+
+      {!isLoading && levelError ? (
+        <View style={styles.levelStateBox}>
+          <Text style={[styles.levelErrorText, { color: theme.danger }]}>{levelError}</Text>
+          <Pressable
+            style={[styles.retryButton, { backgroundColor: theme.accentSoft }]}
+            onPress={() => onRetry(code)}>
+            <Text style={[styles.retryButtonText, { color: theme.accent }]}>Tekrar dene</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {!levelError && levelData && levelData.words.length === 0 ? (
+        <View style={styles.levelStateBox}>
+          <Text style={[styles.levelStateText, { color: theme.muted }]}>
+            Bu seviyede henüz kelime bulunmuyor.
+          </Text>
+        </View>
+      ) : null}
+
+      {levelData && levelData.words.length > 0 ? (
+        <View style={styles.wordItemsList}>
+          {levelData.words.map((word, index) => {
+            const stepColor = word.isLearned ? theme.success : theme.accent;
+
+            return (
+              <View
+                key={word.wordId}
+                style={[
+                  styles.wordCard,
+                  { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
+                ]}>
+                <View style={styles.wordTopRow}>
+                  <View style={[styles.wordIndexBadge, { backgroundColor: theme.accentSoft }]}>
+                    <Text style={[styles.wordIndexText, { color: theme.accent }]}>{index + 1}</Text>
+                  </View>
+                  <View style={styles.wordHeadingWrap}>
+                    <Text
+                      style={[
+                        styles.wordEnglish,
+                        { color: theme.text, fontSize: 16 * fontMultiplier },
+                      ]}>
+                      {word.engWordName}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.wordTurkish,
+                        { color: theme.muted, fontSize: 13 * fontMultiplier },
+                      ]}>
+                      {word.turWordName}
+                    </Text>
+                  </View>
+                  <Pressable
+                    style={[styles.wordSpeakButton, { backgroundColor: theme.accentSoft }]}
+                    onPress={() => speakText(word.engWordName)}>
+                    <Ionicons name="volume-medium-outline" size={18} color={theme.accent} />
+                  </Pressable>
+                </View>
+
+                <View style={styles.stepBarRow}>
+                  <View style={styles.stepSegmentsTrack}>
+                    {STEP_SEGMENTS.map((segment) => (
+                      <View
+                        key={segment}
+                        style={[
+                          styles.stepSegment,
+                          {
+                            backgroundColor:
+                              segment <= word.currentStep ? stepColor : unfilledSegmentColor,
+                          },
+                        ]}
+                      />
+                    ))}
+                  </View>
+                  <Text
+                    style={[
+                      styles.stepStatusLabel,
+                      { color: getWordStepStatusColor(word, theme) },
+                    ]}>
+                    {getStepLabel(word)}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+
+          {levelData.hasLockedWords ? (
+            <Pressable
+              style={[
+                styles.lockCard,
+                {
+                  backgroundColor: theme.warningSoft,
+                  borderColor: isDarkMode ? '#78350f' : '#fde68a',
+                },
+              ]}
+              onPress={onOpenPremium}>
+              <View style={styles.lockIconWrap}>
+                <Ionicons name="lock-closed" size={22} color="#d97706" />
+              </View>
+              <View style={styles.lockCopy}>
+                <Text style={[styles.lockTitle, { color: theme.text }]}>
+                  80. kelimeden sonrası kilitli
+                </Text>
+                <Text style={[styles.lockDescription, { color: theme.muted }]}>
+                  Bu seviyedeki kalan {lockedRemainingCount} kelimeye erişmek için Premium&apos;a yükseltmelisiniz.
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#d97706" />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+type LibraryStoriesListProps = {
+  history: StoredWordChainStory[];
+  historyLoading: boolean;
+  theme: ReturnType<typeof getAppTheme>;
+  fontMultiplier: number;
+  onSelectStory: (item: StoredWordChainStory) => void;
+  onRequestDelete: (id: string) => void;
+};
+
+function LibraryStoriesList({
+  history,
+  historyLoading,
+  theme,
+  fontMultiplier,
+  onSelectStory,
+  onRequestDelete,
+}: LibraryStoriesListProps) {
+  if (historyLoading) {
+    return (
+      <View style={styles.historyList}>
+        <View style={styles.historyEmptyState}>
+          <ActivityIndicator color={theme.accent} />
+          <Text style={[styles.historyInfo, { color: theme.muted }]}>Hikâyeler yükleniyor...</Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (history.length === 0) {
+    return (
+      <View style={styles.historyList}>
+        <View style={styles.historyEmptyState}>
+          <View
+            style={[
+              styles.historyEmptyIcon,
+              { backgroundColor: theme.surfaceSoft, borderColor: theme.border },
+            ]}>
+            <Ionicons name="document-text-outline" size={24} color={theme.subtle} />
+          </View>
+          <Text style={[styles.historyInfo, { color: theme.muted }]}>
+            Henüz kaydedilmiş hikâye yok.
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.historyList}>
+      {history.map((item) => {
+        const createdDate = new Date(item.createdAt);
+        const formattedDate = Number.isNaN(createdDate.getTime())
+          ? item.createdAt
+          : createdDate.toLocaleString('tr-TR', {
+              day: '2-digit',
+              month: 'long',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            });
+
+        return (
+          <SwipeableStoryCard
+            key={item.id}
+            item={item}
+            formattedDate={formattedDate}
+            theme={theme}
+            fontMultiplier={fontMultiplier}
+            onPress={() => onSelectStory(item)}
+            onSwipeDelete={() => onRequestDelete(item.id)}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+type LibrarySentencesSectionProps = {
+  sentencesLoading: boolean;
+  sentencesError: string;
+  sentenceSamples: ReadingLibrarySamplesResponse | null;
+  expandedSentenceSections: Record<string, boolean>;
+  sentenceCardYRef: React.MutableRefObject<Record<string, number>>;
+  theme: ReturnType<typeof getAppTheme>;
+  fontMultiplier: number;
+  onRetry: () => void;
+  onToggleSection: (sectionKey: string) => void;
+  onOpenReadingPractice?: () => void;
+};
+
+function LibrarySentencesSection({
+  sentencesLoading,
+  sentencesError,
+  sentenceSamples,
+  expandedSentenceSections,
+  sentenceCardYRef,
+  theme,
+  fontMultiplier,
+  onRetry,
+  onToggleSection,
+  onOpenReadingPractice,
+}: LibrarySentencesSectionProps) {
+  if (sentencesLoading && !sentenceSamples) {
+    return (
+      <View style={styles.sentencesContainer}>
+        <View
+          style={[
+            styles.sentencesStateCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}>
+          <ActivityIndicator color={theme.accent} />
+          <Text style={[styles.levelStateText, { color: theme.muted }]}>
+            Örnek cümleler yükleniyor...
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (!sentencesLoading && sentencesError && !sentenceSamples) {
+    return (
+      <View style={styles.sentencesContainer}>
+        <View
+          style={[
+            styles.sentencesStateCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}>
+          <Text style={[styles.levelErrorText, { color: theme.danger }]}>{sentencesError}</Text>
+          <Pressable
+            style={[styles.retryButton, { backgroundColor: theme.accentSoft }]}
+            onPress={onRetry}>
+            <Text style={[styles.retryButtonText, { color: theme.accent }]}>Tekrar dene</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  if (!sentenceSamples || sentenceSamples.sections.length === 0) {
+    return sentenceSamples ? (
+      <View style={styles.sentencesContainer}>
+        <View
+          style={[
+            styles.sentencesStateCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}>
+          <Text style={[styles.levelStateText, { color: theme.muted }]}>
+            Henüz örnek cümle bulunmuyor.
+          </Text>
+        </View>
+      </View>
+    ) : (
+      <View style={styles.sentencesContainer} />
+    );
+  }
+
+  return (
+    <View style={styles.sentencesContainer}>
+      <Text style={[styles.sentencesTotalText, { color: theme.muted }]}>
+        Toplam {sentenceSamples.totalCount.toLocaleString('tr-TR')} örnek cümle
+      </Text>
+
+      {sentenceSamples.sections.map((section, sectionIndex) => {
+        const isSectionExpanded = Boolean(expandedSentenceSections[section.key]);
+        const firstSentence = section.sentences[0];
+        const lastSentence = section.sentences[section.sentences.length - 1];
+        const rangeLabel =
+          firstSentence && lastSentence
+            ? `${firstSentence.id.toLocaleString('tr-TR')}-${lastSentence.id.toLocaleString('tr-TR')}`
+            : section.title;
+        const nextSection = sentenceSamples.sections[sectionIndex + 1];
+
+        return (
+          <View
+            key={section.key}
+            onLayout={(event) => {
+              sentenceCardYRef.current[section.key] = event.nativeEvent.layout.y;
+            }}
+            style={styles.sentenceQuarterBlock}>
+            <View
+              style={[
+                styles.sentenceSectionCard,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}>
+              <Pressable
+                style={styles.sentenceSectionHeader}
+                onPress={() => onToggleSection(section.key)}>
+                <View style={styles.sentenceSectionHeaderCopy}>
+                  <Text style={[styles.sentenceSectionTitle, { color: theme.text }]}>
+                    {rangeLabel}
+                  </Text>
+                  <Text style={[styles.sentenceSectionSubtitle, { color: theme.muted }]}>
+                    {section.subtitle}
+                  </Text>
+                </View>
+                <Ionicons
+                  name={isSectionExpanded ? 'chevron-up' : 'chevron-down'}
+                  size={20}
+                  color={theme.muted}
+                />
+              </Pressable>
+
+              {isSectionExpanded ? (
+                <View style={[styles.accordionBody, { borderTopColor: theme.divider }]}>
+                  <View style={styles.sentenceItemsList}>
+                    {section.sentences.map((sentence) => (
+                      <View
+                        key={`${section.key}-${sentence.id}`}
+                        style={[
+                          styles.sentenceItemCard,
+                          { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
+                        ]}>
+                        <View style={styles.sentenceItemTopRow}>
+                          <View style={styles.sentenceMetaGroup}>
+                            <View
+                              style={[
+                                styles.sentenceIdBadge,
+                                { backgroundColor: theme.accentSoft },
+                              ]}>
+                              <Text style={[styles.sentenceIdText, { color: theme.accent }]}>
+                                {sentence.id.toLocaleString('tr-TR')}
+                              </Text>
+                            </View>
+                            <View
+                              style={[
+                                styles.sentenceLevelPill,
+                                { backgroundColor: theme.surfaceSoft, borderColor: theme.border },
+                              ]}>
+                              <Text style={[styles.sentenceLevelText, { color: theme.muted }]}>
+                                {sentence.level}
+                              </Text>
+                            </View>
+                          </View>
+                          <Pressable
+                            style={[styles.wordSpeakButton, { backgroundColor: theme.accentSoft }]}
+                            onPress={() => speakText(sentence.en, 'en-US')}>
+                            <Ionicons name="volume-medium-outline" size={17} color={theme.accent} />
+                          </Pressable>
+                        </View>
+
+                        <Text
+                          style={[
+                            styles.sentenceEnglishText,
+                            {
+                              color: theme.text,
+                              fontSize: 15 * fontMultiplier,
+                              lineHeight: 22 * fontMultiplier,
+                            },
+                          ]}>
+                          {sentence.en}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.sentenceTurkishText,
+                            {
+                              color: theme.muted,
+                              fontSize: 13 * fontMultiplier,
+                              lineHeight: 19 * fontMultiplier,
+                            },
+                          ]}>
+                          {sentence.tr}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+            </View>
+
+            {nextSection ? (
+              <View style={styles.quarterEllipsisWrap}>
+                <View style={[styles.quarterEllipsisLine, { backgroundColor: theme.divider }]} />
+                <Text style={[styles.quarterEllipsisDots, { color: theme.accent }]}>....</Text>
+                <View style={[styles.quarterEllipsisLine, { backgroundColor: theme.divider }]} />
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+
+      <Pressable
+        style={[styles.practiceCtaButton, { backgroundColor: theme.accent }]}
+        onPress={onOpenReadingPractice}>
+        <Ionicons name="book-outline" size={18} color="#ffffff" />
+        <Text style={styles.practiceCtaButtonText}>Pratik yap</Text>
+        <Ionicons name="arrow-forward" size={17} color="#ffffff" />
+      </Pressable>
+    </View>
+  );
+}
+
+type LibraryStoryDetailContentProps = {
+  story: StoredWordChainStory;
+  sentences: string[];
+  isStorySplit: boolean;
+  isDarkMode: boolean;
+  topInset: number;
+  theme: ReturnType<typeof getAppTheme>;
+  fontMultiplier: number;
+  onClose: () => void;
+  onToggleSplit: () => void;
+};
+
+function LibraryStoryDetailContent({
+  story,
+  sentences,
+  isStorySplit,
+  isDarkMode,
+  topInset,
+  theme,
+  fontMultiplier,
+  onClose,
+  onToggleSplit,
+}: LibraryStoryDetailContentProps) {
+  return (
+    <>
+      <View
+        style={[
+          styles.detailHeader,
+          { paddingTop: topInset + 8, borderBottomColor: theme.divider },
+        ]}>
+        <View style={styles.detailHeaderSide}>
+          <BackButton onPress={onClose} isDarkMode={isDarkMode} label="Kütüphane" />
+        </View>
+        <Text style={[styles.detailHeaderTitle, { color: theme.text }]} numberOfLines={1}>
+          Hikâye
+        </Text>
+        <View style={styles.detailHeaderSide} />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.detailContent}
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.storyCard}>
+          <Text style={[styles.storyCardTitle, { color: theme.text }]}>Hikâye</Text>
+          {isStorySplit ? (
+            <View style={styles.sentenceList}>
+              {sentences.map((sentence, index) => (
+                <AnimatedSentenceRow
+                  key={`${story.id}-${index}-${sentence}`}
+                  sentence={sentence}
+                  index={index}
+                  isLast={index === sentences.length - 1}
+                  theme={theme}
+                  fontMultiplier={fontMultiplier}
+                  onSpeak={(value) => speakText(value)}
+                />
+              ))}
+            </View>
+          ) : (
+            <AnimatedParagraphCard
+              key={`paragraph-${story.id}`}
+              story={story.story}
+              theme={theme}
+              fontMultiplier={fontMultiplier}
+            />
+          )}
+        </View>
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.splitStoryButton,
+            {
+              backgroundColor: isStorySplit ? theme.surfaceSoft : theme.accent,
+              borderColor: isStorySplit ? theme.border : theme.accent,
+              opacity: pressed ? 0.88 : 1,
+            },
+          ]}
+          onPress={onToggleSplit}>
+          <Ionicons
+            name={isStorySplit ? 'document-text-outline' : 'volume-medium-outline'}
+            size={20}
+            color={isStorySplit ? theme.accent : '#ffffff'}
+          />
+          <Text
+            style={[
+              styles.splitStoryButtonText,
+              { color: isStorySplit ? theme.accent : '#ffffff' },
+            ]}>
+            {isStorySplit ? 'Paragraf görünümüne dön' : 'Cümlelerine ayır ve dinle'}
+          </Text>
+        </Pressable>
+      </ScrollView>
+    </>
+  );
+}
+
 export function LibraryScreen({
   accessToken,
   userName,
@@ -259,8 +823,7 @@ export function LibraryScreen({
 
   const [activeSection, setActiveSection] = useState<LibrarySection>('words');
   const [sectionTabBarWidth, setSectionTabBarWidth] = useState(0);
-  const activeSectionIndex =
-    activeSection === 'words' ? 0 : activeSection === 'stories' ? 1 : 2;
+  const activeSectionIndex = LIBRARY_SECTION_INDEX[activeSection];
 
   const handleSectionTabBarLayout = useCallback((event: LayoutChangeEvent) => {
     const nextWidth = event.nativeEvent.layout.width;
@@ -512,11 +1075,7 @@ export function LibraryScreen({
             ]}>
             <Text style={[styles.sectionEyebrow, { color: theme.accent }]}>Kütüphane</Text>
             <Text style={[styles.storyCardTitle, { color: theme.text }]}>
-              {activeSection === 'words'
-                ? 'Seviyelere göre kelimeler'
-                : activeSection === 'stories'
-                  ? 'Geçmiş hikâyelerim'
-                  : 'Okuma cümleleri'}
+              {LIBRARY_SECTION_TITLES[activeSection]}
             </Text>
             <View
               onLayout={handleSectionTabBarLayout}
@@ -595,12 +1154,6 @@ export function LibraryScreen({
               <View style={styles.levelList}>
                 {CEFR_LEVELS.map(({ code, label, totalWords }) => {
                   const isExpanded = expandedLevel === code;
-                  const levelData = levelWordsMap[code];
-                  const isLoading = loadingLevel === code;
-                  const levelError = levelErrors[code];
-                  const lockedRemainingCount = levelData
-                    ? Math.max(0, levelData.totalWordsInLevel - levelData.words.length)
-                    : 0;
 
                   return (
                     <View
@@ -612,476 +1165,77 @@ export function LibraryScreen({
                         styles.accordionCard,
                         { backgroundColor: theme.surface, borderColor: theme.border },
                       ]}>
-                    <Pressable
-                      style={styles.accordionHeader}
-                      onPress={() => handleToggleLevel(code)}>
-                      <View style={[styles.levelBadge, { backgroundColor: theme.accentSoft }]}>
-                        <Text style={[styles.levelBadgeText, { color: theme.accent }]}>{code}</Text>
-                      </View>
-                      <View style={styles.accordionHeaderCopy}>
-                        <Text
-                          style={[
-                            styles.accordionTitle,
-                            { color: theme.text, fontSize: 17 * fontMultiplier },
-                          ]}>
-                          {code} Kelimeleri
-                        </Text>
-                        <Text
-                          style={[
-                            styles.accordionSubtitle,
-                            { color: theme.muted, fontSize: 12 * fontMultiplier },
-                          ]}>
-                          {`${label} · İlk 80 kelimeyi aç · Toplam ${totalWords} kelime`}
-                        </Text>
-                      </View>
-                      <Ionicons
-                        name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                        size={21}
-                        color={theme.muted}
-                      />
-                    </Pressable>
-
-                    {isExpanded ? (
-                      <View style={[styles.accordionBody, { borderTopColor: theme.divider }]}>
-                        {isLoading && !levelData ? (
-                          <View style={styles.levelStateBox}>
-                            <ActivityIndicator color={theme.accent} />
-                            <Text style={[styles.levelStateText, { color: theme.muted }]}>
-                              {code} kelimeleri yükleniyor...
-                            </Text>
-                          </View>
-                        ) : null}
-
-                        {!isLoading && levelError ? (
-                          <View style={styles.levelStateBox}>
-                            <Text style={[styles.levelErrorText, { color: theme.danger }]}>
-                              {levelError}
-                            </Text>
-                            <Pressable
-                              style={[styles.retryButton, { backgroundColor: theme.accentSoft }]}
-                              onPress={() => void fetchLevelWords(code)}>
-                              <Text style={[styles.retryButtonText, { color: theme.accent }]}>
-                                Tekrar dene
-                              </Text>
-                            </Pressable>
-                          </View>
-                        ) : null}
-
-                        {!levelError && levelData && levelData.words.length === 0 ? (
-                          <View style={styles.levelStateBox}>
-                            <Text style={[styles.levelStateText, { color: theme.muted }]}>
-                              Bu seviyede henüz kelime bulunmuyor.
-                            </Text>
-                          </View>
-                        ) : null}
-
-                        {levelData && levelData.words.length > 0 ? (
-                          <View style={styles.wordItemsList}>
-                            {levelData.words.map((word, index) => {
-                              const stepColor = word.isLearned ? theme.success : theme.accent;
-                              const unfilledSegmentColor = isDarkMode
-                                ? theme.surfaceSoft
-                                : '#e2e8f0';
-
-                              return (
-                                <View
-                                  key={word.wordId}
-                                  style={[
-                                    styles.wordCard,
-                                    {
-                                      backgroundColor: theme.surfaceAlt,
-                                      borderColor: theme.border,
-                                    },
-                                  ]}>
-                                  <View style={styles.wordTopRow}>
-                                    <View
-                                      style={[
-                                        styles.wordIndexBadge,
-                                        { backgroundColor: theme.accentSoft },
-                                      ]}>
-                                      <Text
-                                        style={[
-                                          styles.wordIndexText,
-                                          { color: theme.accent },
-                                        ]}>
-                                        {index + 1}
-                                      </Text>
-                                    </View>
-                                    <View style={styles.wordHeadingWrap}>
-                                      <Text
-                                        style={[
-                                          styles.wordEnglish,
-                                          { color: theme.text, fontSize: 16 * fontMultiplier },
-                                        ]}>
-                                        {word.engWordName}
-                                      </Text>
-                                      <Text
-                                        style={[
-                                          styles.wordTurkish,
-                                          { color: theme.muted, fontSize: 13 * fontMultiplier },
-                                        ]}>
-                                        {word.turWordName}
-                                      </Text>
-                                    </View>
-                                    <Pressable
-                                      style={[
-                                        styles.wordSpeakButton,
-                                        { backgroundColor: theme.accentSoft },
-                                      ]}
-                                      onPress={() => speakText(word.engWordName)}>
-                                      <Ionicons
-                                        name="volume-medium-outline"
-                                        size={18}
-                                        color={theme.accent}
-                                      />
-                                    </Pressable>
-                                  </View>
-
-                                  <View style={styles.stepBarRow}>
-                                    <View style={styles.stepSegmentsTrack}>
-                                      {STEP_SEGMENTS.map((segment) => {
-                                        const isFilled = segment <= word.currentStep;
-                                        return (
-                                          <View
-                                            key={segment}
-                                            style={[
-                                              styles.stepSegment,
-                                              {
-                                                backgroundColor: isFilled
-                                                  ? stepColor
-                                                  : unfilledSegmentColor,
-                                              },
-                                            ]}
-                                          />
-                                        );
-                                      })}
-                                    </View>
-                                    <Text
-                                      style={[
-                                        styles.stepStatusLabel,
-                                        {
-                                          color: word.isLearned
-                                            ? theme.success
-                                            : word.hasProgress
-                                              ? theme.accent
-                                              : theme.subtle,
-                                        },
-                                      ]}>
-                                      {getStepLabel(word)}
-                                    </Text>
-                                  </View>
-                                </View>
-                              );
-                            })}
-
-                            {levelData.hasLockedWords ? (
-                              <Pressable
-                                style={[
-                                  styles.lockCard,
-                                  {
-                                    backgroundColor: theme.warningSoft,
-                                    borderColor: isDarkMode ? '#78350f' : '#fde68a',
-                                  },
-                                ]}
-                                onPress={() => setIsPremiumModalVisible(true)}>
-                                <View style={styles.lockIconWrap}>
-                                  <Ionicons name="lock-closed" size={22} color="#d97706" />
-                                </View>
-                                <View style={styles.lockCopy}>
-                                  <Text style={[styles.lockTitle, { color: theme.text }]}>
-                                    80. kelimeden sonrası kilitli
-                                  </Text>
-                                  <Text style={[styles.lockDescription, { color: theme.muted }]}>
-                                    Bu seviyedeki kalan {lockedRemainingCount} kelimeye erişmek için Premium&apos;a yükseltmelisiniz.
-                                  </Text>
-                                </View>
-                                <Ionicons name="chevron-forward" size={18} color="#d97706" />
-                              </Pressable>
-                            ) : null}
-                          </View>
-                        ) : null}
-                      </View>
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
-          ) : activeSection === 'stories' ? (
-            <View style={styles.historyList}>
-              {historyLoading ? (
-                <View style={styles.historyEmptyState}>
-                  <ActivityIndicator color={theme.accent} />
-                  <Text style={[styles.historyInfo, { color: theme.muted }]}>
-                    Hikâyeler yükleniyor...
-                  </Text>
-                </View>
-              ) : null}
-              {!historyLoading && history.length === 0 ? (
-                <View style={styles.historyEmptyState}>
-                  <View
-                    style={[
-                      styles.historyEmptyIcon,
-                      { backgroundColor: theme.surfaceSoft, borderColor: theme.border },
-                    ]}>
-                    <Ionicons name="document-text-outline" size={24} color={theme.subtle} />
-                  </View>
-                  <Text style={[styles.historyInfo, { color: theme.muted }]}>
-                    Henüz kaydedilmiş hikâye yok.
-                  </Text>
-                </View>
-              ) : null}
-              {!historyLoading && history.length > 0
-                ? history.map((item) => {
-                    const createdDate = new Date(item.createdAt);
-                    const formattedDate = Number.isNaN(createdDate.getTime())
-                      ? item.createdAt
-                      : createdDate.toLocaleString('tr-TR', {
-                          day: '2-digit',
-                          month: 'long',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        });
-
-                    return (
-                      <SwipeableStoryCard
-                        key={item.id}
-                        item={item}
-                        formattedDate={formattedDate}
-                        theme={theme}
-                        fontMultiplier={fontMultiplier}
-                        onPress={() => setSelectedStory(item)}
-                        onSwipeDelete={() => requestDeleteStory(item.id)}
-                      />
-                    );
-                  })
-                : null}
-            </View>
-          ) : (
-            <View style={styles.sentencesContainer}>
-              {sentencesLoading && !sentenceSamples ? (
-                <View
-                  style={[
-                    styles.sentencesStateCard,
-                    { backgroundColor: theme.surface, borderColor: theme.border },
-                  ]}>
-                  <ActivityIndicator color={theme.accent} />
-                  <Text style={[styles.levelStateText, { color: theme.muted }]}>
-                    Örnek cümleler yükleniyor...
-                  </Text>
-                </View>
-              ) : null}
-
-              {!sentencesLoading && sentencesError && !sentenceSamples ? (
-                <View
-                  style={[
-                    styles.sentencesStateCard,
-                    { backgroundColor: theme.surface, borderColor: theme.border },
-                  ]}>
-                  <Text style={[styles.levelErrorText, { color: theme.danger }]}>
-                    {sentencesError}
-                  </Text>
-                  <Pressable
-                    style={[styles.retryButton, { backgroundColor: theme.accentSoft }]}
-                    onPress={() => void fetchSentenceSamples()}>
-                    <Text style={[styles.retryButtonText, { color: theme.accent }]}>
-                      Tekrar dene
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : null}
-
-              {sentenceSamples && sentenceSamples.sections.length === 0 ? (
-                <View
-                  style={[
-                    styles.sentencesStateCard,
-                    { backgroundColor: theme.surface, borderColor: theme.border },
-                  ]}>
-                  <Text style={[styles.levelStateText, { color: theme.muted }]}>
-                    Henüz örnek cümle bulunmuyor.
-                  </Text>
-                </View>
-              ) : null}
-
-              {sentenceSamples && sentenceSamples.sections.length > 0 ? (
-                <>
-                  <Text style={[styles.sentencesTotalText, { color: theme.muted }]}>
-                    Toplam {sentenceSamples.totalCount.toLocaleString('tr-TR')} örnek cümle
-                  </Text>
-
-                  {sentenceSamples.sections.map((section, sectionIndex) => {
-                    const isSectionExpanded = Boolean(expandedSentenceSections[section.key]);
-                    const firstSentence = section.sentences[0];
-                    const lastSentence = section.sentences[section.sentences.length - 1];
-                    const rangeLabel =
-                      firstSentence && lastSentence
-                        ? `${firstSentence.id.toLocaleString('tr-TR')}-${lastSentence.id.toLocaleString('tr-TR')}`
-                        : section.title;
-                    const nextSection = sentenceSamples.sections[sectionIndex + 1];
-
-                    return (
-                      <View
-                        key={section.key}
-                        onLayout={(event) => {
-                          sentenceCardYRef.current[section.key] = event.nativeEvent.layout.y;
-                        }}
-                        style={styles.sentenceQuarterBlock}>
-                        <View
-                          style={[
-                            styles.sentenceSectionCard,
-                            { backgroundColor: theme.surface, borderColor: theme.border },
-                          ]}>
-                          <Pressable
-                            style={styles.sentenceSectionHeader}
-                            onPress={() => handleToggleSentenceSection(section.key)}>
-                            <View style={styles.sentenceSectionHeaderCopy}>
-                              <Text style={[styles.sentenceSectionTitle, { color: theme.text }]}>
-                                {rangeLabel}
-                              </Text>
-                              <Text style={[styles.sentenceSectionSubtitle, { color: theme.muted }]}>
-                                {section.subtitle}
-                              </Text>
-                            </View>
-                            <Ionicons
-                              name={isSectionExpanded ? 'chevron-up' : 'chevron-down'}
-                              size={20}
-                              color={theme.muted}
-                            />
-                          </Pressable>
-
-                          {isSectionExpanded ? (
-                            <View
-                              style={[
-                                styles.accordionBody,
-                                { borderTopColor: theme.divider },
-                              ]}>
-                              <View style={styles.sentenceItemsList}>
-                                {section.sentences.map((sentence) => (
-                                  <View
-                                    key={`${section.key}-${sentence.id}`}
-                                    style={[
-                                      styles.sentenceItemCard,
-                                      {
-                                        backgroundColor: theme.surfaceAlt,
-                                        borderColor: theme.border,
-                                      },
-                                    ]}>
-                                    <View style={styles.sentenceItemTopRow}>
-                                      <View style={styles.sentenceMetaGroup}>
-                                        <View
-                                          style={[
-                                            styles.sentenceIdBadge,
-                                            { backgroundColor: theme.accentSoft },
-                                          ]}>
-                                          <Text
-                                            style={[
-                                              styles.sentenceIdText,
-                                              { color: theme.accent },
-                                            ]}>
-                                            {sentence.id.toLocaleString('tr-TR')}
-                                          </Text>
-                                        </View>
-                                        <View
-                                          style={[
-                                            styles.sentenceLevelPill,
-                                            {
-                                              backgroundColor: theme.surfaceSoft,
-                                              borderColor: theme.border,
-                                            },
-                                          ]}>
-                                          <Text
-                                            style={[
-                                              styles.sentenceLevelText,
-                                              { color: theme.muted },
-                                            ]}>
-                                            {sentence.level}
-                                          </Text>
-                                        </View>
-                                      </View>
-                                      <Pressable
-                                        style={[
-                                          styles.wordSpeakButton,
-                                          { backgroundColor: theme.accentSoft },
-                                        ]}
-                                        onPress={() => speakText(sentence.en, 'en-US')}>
-                                        <Ionicons
-                                          name="volume-medium-outline"
-                                          size={17}
-                                          color={theme.accent}
-                                        />
-                                      </Pressable>
-                                    </View>
-
-                                    <Text
-                                      style={[
-                                        styles.sentenceEnglishText,
-                                        {
-                                          color: theme.text,
-                                          fontSize: 15 * fontMultiplier,
-                                          lineHeight: 22 * fontMultiplier,
-                                        },
-                                      ]}>
-                                      {sentence.en}
-                                    </Text>
-                                    <Text
-                                      style={[
-                                        styles.sentenceTurkishText,
-                                        {
-                                          color: theme.muted,
-                                          fontSize: 13 * fontMultiplier,
-                                          lineHeight: 19 * fontMultiplier,
-                                        },
-                                      ]}>
-                                      {sentence.tr}
-                                    </Text>
-                                  </View>
-                                ))}
-                              </View>
-                            </View>
-                          ) : null}
+                      <Pressable
+                        style={styles.accordionHeader}
+                        onPress={() => handleToggleLevel(code)}>
+                        <View style={[styles.levelBadge, { backgroundColor: theme.accentSoft }]}>
+                          <Text style={[styles.levelBadgeText, { color: theme.accent }]}>{code}</Text>
                         </View>
+                        <View style={styles.accordionHeaderCopy}>
+                          <Text
+                            style={[
+                              styles.accordionTitle,
+                              { color: theme.text, fontSize: 17 * fontMultiplier },
+                            ]}>
+                            {code} Kelimeleri
+                          </Text>
+                          <Text
+                            style={[
+                              styles.accordionSubtitle,
+                              { color: theme.muted, fontSize: 12 * fontMultiplier },
+                            ]}>
+                            {`${label} · İlk 80 kelimeyi aç · Toplam ${totalWords} kelime`}
+                          </Text>
+                        </View>
+                        <Ionicons
+                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                          size={21}
+                          color={theme.muted}
+                        />
+                      </Pressable>
 
-                        {nextSection ? (
-                          <View style={styles.quarterEllipsisWrap}>
-                            <View
-                              style={[
-                                styles.quarterEllipsisLine,
-                                { backgroundColor: theme.divider },
-                              ]}
-                            />
-                            <Text
-                              style={[
-                                styles.quarterEllipsisDots,
-                                { color: theme.accent },
-                              ]}>
-                              ....
-                            </Text>
-                            <View
-                              style={[
-                                styles.quarterEllipsisLine,
-                                { backgroundColor: theme.divider },
-                              ]}
-                            />
-                          </View>
-                        ) : null}
-                      </View>
-                    );
-                  })}
-
-                  <Pressable
-                    style={[
-                      styles.practiceCtaButton,
-                      { backgroundColor: theme.accent },
-                    ]}
-                    onPress={onOpenReadingPractice}>
-                    <Ionicons name="book-outline" size={18} color="#ffffff" />
-                    <Text style={styles.practiceCtaButtonText}>Pratik yap</Text>
-                    <Ionicons name="arrow-forward" size={17} color="#ffffff" />
-                  </Pressable>
-                </>
-              ) : null}
-            </View>
-          )}
+                      {isExpanded ? (
+                        <LibraryLevelAccordionBody
+                          code={code}
+                          levelData={levelWordsMap[code]}
+                          isLoading={loadingLevel === code}
+                          levelError={levelErrors[code]}
+                          isDarkMode={isDarkMode}
+                          fontMultiplier={fontMultiplier}
+                          theme={theme}
+                          onRetry={(levelCode) => void fetchLevelWords(levelCode)}
+                          onOpenPremium={() => setIsPremiumModalVisible(true)}
+                        />
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+            {activeSection === 'stories' ? (
+              <LibraryStoriesList
+                history={history}
+                historyLoading={historyLoading}
+                theme={theme}
+                fontMultiplier={fontMultiplier}
+                onSelectStory={setSelectedStory}
+                onRequestDelete={requestDeleteStory}
+              />
+            ) : null}
+            {activeSection === 'sentences' ? (
+              <LibrarySentencesSection
+                sentencesLoading={sentencesLoading}
+                sentencesError={sentencesError}
+                sentenceSamples={sentenceSamples}
+                expandedSentenceSections={expandedSentenceSections}
+                sentenceCardYRef={sentenceCardYRef}
+                theme={theme}
+                fontMultiplier={fontMultiplier}
+                onRetry={() => void fetchSentenceSamples()}
+                onToggleSection={handleToggleSentenceSection}
+                onOpenReadingPractice={onOpenReadingPractice}
+              />
+            ) : null}
             </SlideInView>
           </View>
       </ScrollView>
@@ -1091,87 +1245,22 @@ export function LibraryScreen({
         backgroundColor={theme.background}
         zIndex={15}>
         {displayStory ? (
-          <>
-            <View
-              style={[
-                styles.detailHeader,
-                {
-                  paddingTop: insets.top + 8,
-                  borderBottomColor: theme.divider,
-                },
-              ]}>
-              <View style={styles.detailHeaderSide}>
-                <BackButton
-                  onPress={() => setSelectedStory(null)}
-                  isDarkMode={isDarkMode}
-                  label="Kütüphane"
-                />
-              </View>
-              <Text style={[styles.detailHeaderTitle, { color: theme.text }]} numberOfLines={1}>
-                Hikâye
-              </Text>
-              <View style={styles.detailHeaderSide} />
-            </View>
-
-            <ScrollView
-              contentContainerStyle={styles.detailContent}
-              showsVerticalScrollIndicator={false}>
-              <View style={styles.storyCard}>
-                <Text style={[styles.storyCardTitle, { color: theme.text }]}>Hikâye</Text>
-                {isStorySplit ? (
-                  <View style={styles.sentenceList}>
-                    {displaySentences.map((sentence, index) => (
-                      <AnimatedSentenceRow
-                        key={`${displayStory.id}-${index}-${sentence}`}
-                        sentence={sentence}
-                        index={index}
-                        isLast={index === displaySentences.length - 1}
-                        theme={theme}
-                        fontMultiplier={fontMultiplier}
-                        onSpeak={(value) => speakText(value)}
-                      />
-                    ))}
-                  </View>
-                ) : (
-                  <AnimatedParagraphCard
-                    key={`paragraph-${displayStory.id}`}
-                    story={displayStory.story}
-                    theme={theme}
-                    fontMultiplier={fontMultiplier}
-                  />
-                )}
-              </View>
-
-              <Pressable
-                style={({ pressed }) => [
-                  styles.splitStoryButton,
-                  {
-                    backgroundColor: isStorySplit ? theme.surfaceSoft : theme.accent,
-                    borderColor: isStorySplit ? theme.border : theme.accent,
-                    opacity: pressed ? 0.88 : 1,
-                  },
-                ]}
-                onPress={() => {
-                  if (isStorySplit) {
-                    stopSpeech();
-                  }
-                  setIsStorySplit((current) => !current);
-                }}>
-                <Ionicons
-                  name={isStorySplit ? 'document-text-outline' : 'volume-medium-outline'}
-                  size={20}
-                  color={isStorySplit ? theme.accent : '#ffffff'}
-                />
-                <Text
-                  style={[
-                    styles.splitStoryButtonText,
-                    { color: isStorySplit ? theme.accent : '#ffffff' },
-                  ]}>
-                  {isStorySplit ? 'Paragraf görünümüne dön' : 'Cümlelerine ayır ve dinle'}
-                </Text>
-              </Pressable>
-            </ScrollView>
-          </>
+          <LibraryStoryDetailContent
+            story={displayStory}
+            sentences={displaySentences}
+            isStorySplit={isStorySplit}
+            isDarkMode={isDarkMode}
+            topInset={insets.top}
+            theme={theme}
+            fontMultiplier={fontMultiplier}
+            onClose={() => setSelectedStory(null)}
+            onToggleSplit={() => {
+              if (isStorySplit) {
+                stopSpeech();
+              }
+              setIsStorySplit((current) => !current);
+            }}
+          />
         ) : null}
       </SlideOverlay>
 

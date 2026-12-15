@@ -173,11 +173,10 @@ export function LearningHowItWorksScreen({
           <View style={styles.chartArea}>
             {retentionSteps.map((item) => {
               const barColor = item.isFinal ? theme.success : theme.accent;
-              const barBg = item.isFinal
-                ? theme.successSoft
-                : isDarkMode
-                  ? 'rgba(96, 165, 250, 0.14)'
-                  : 'rgba(37, 99, 235, 0.08)';
+              const defaultBarBg = isDarkMode
+                ? 'rgba(96, 165, 250, 0.14)'
+                : 'rgba(37, 99, 235, 0.08)';
+              const barBg = item.isFinal ? theme.successSoft : defaultBarBg;
 
               return (
                 <View key={item.step} style={styles.chartCol}>

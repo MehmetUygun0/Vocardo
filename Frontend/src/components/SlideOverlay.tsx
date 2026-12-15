@@ -104,12 +104,10 @@ export function SlideInView({
       return;
     }
 
-    const resolvedDirection: 1 | -1 =
-      typeof activeIndex === 'number'
-        ? activeIndex >= prevIndexRef.current
-          ? 1
-          : -1
-        : direction;
+    let resolvedDirection: 1 | -1 = direction;
+    if (typeof activeIndex === 'number') {
+      resolvedDirection = activeIndex >= prevIndexRef.current ? 1 : -1;
+    }
 
     prevKeyRef.current = transitionKey;
     if (typeof activeIndex === 'number') {

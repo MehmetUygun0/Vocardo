@@ -330,6 +330,8 @@ export function SettingsScreen({
             {fontOptions.map((option) => {
               const isSelected = option.value === fontScale;
 
+              const previewFontSizeMap = { small: 13, normal: 15, large: 18 } as const;
+
               return (
                 <Pressable
                   key={option.value}
@@ -340,7 +342,7 @@ export function SettingsScreen({
                       styles.segmentPreview,
                       {
                         color: isSelected ? '#ffffff' : controlAccent,
-                        fontSize: option.value === 'large' ? 18 : option.value === 'small' ? 13 : 15,
+                        fontSize: previewFontSizeMap[option.value],
                       },
                     ]}>
                     {option.preview}

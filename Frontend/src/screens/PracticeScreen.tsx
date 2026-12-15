@@ -59,6 +59,111 @@ const practiceOptions: {
   },
 ];
 
+function getChoiceCardStyles(
+  hasSelection: boolean,
+  isCorrect: boolean,
+  isSelected: boolean,
+  theme: ReturnType<typeof getAppTheme>
+) {
+  if (!hasSelection) {
+    return [styles.choiceCardDefault, { backgroundColor: theme.surface, borderColor: theme.border }];
+  }
+  if (isCorrect) {
+    return [styles.choiceCardCorrect];
+  }
+  if (isSelected) {
+    return [styles.choiceCardWrong];
+  }
+  return [styles.choiceCardDisabled, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }];
+}
+
+function getNextQuestionButtonLabel(
+  submittingActivity: boolean,
+  questionIndex: number,
+  totalQuestions: number
+): string {
+  if (submittingActivity) {
+    return 'Kaydediliyor...';
+  }
+  return questionIndex + 1 >= totalQuestions ? 'Sonucu gör' : 'Sıradaki soru';
+}
+
+function getReadingQuotaBadgeText(readingUsage: ReadingDailyUsage | null): string {
+  if (!readingUsage) {
+    return 'Günlük limit: 15 cümle';
+  }
+  if (readingUsage.isDailyLimitReached) {
+    return `Bugünkü sınır doldu (${readingUsage.dailyUsedCount}/${readingUsage.dailyLimit}) · Premium`;
+  }
+  return `Bugünkü okuma: ${readingUsage.dailyUsedCount}/${readingUsage.dailyLimit}`;
+}
+
+type QuizCompletedViewProps = {
+  title: string;
+  totalQuestions: number;
+  correctCount: number;
+  reward: ActivityRewardResponse | null;
+  activityError: string;
+  submittingActivity: boolean;
+  theme: ReturnType<typeof getAppTheme>;
+  onRetrySubmit: () => void;
+  onReset: () => void;
+};
+
+function QuizCompletedView({
+  title,
+  totalQuestions,
+  correctCount,
+  reward,
+  activityError,
+  submittingActivity,
+  theme,
+  onRetrySubmit,
+  onReset,
+}: QuizCompletedViewProps) {
+  return (
+    <View style={styles.centerState}>
+      <View style={[styles.completionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={styles.completionIcon}>
+          <Ionicons name="checkmark" size={44} color="#ffffff" />
+        </View>
+        <Text style={[styles.stateTitle, { color: theme.text }]}>Pratik tamamlandı</Text>
+        <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
+          {title} için {correctCount} / {totalQuestions} doğru yaptın.
+        </Text>
+        <View style={[styles.completionScoreBadge, { backgroundColor: theme.successSoft, borderColor: theme.success }]}>
+          <Text style={[styles.completionScoreText, { color: theme.success }]}>
+            {correctCount} doğru · {totalQuestions - correctCount} yanlış
+          </Text>
+        </View>
+        {reward ? (
+          <View style={[styles.rewardBadge, { backgroundColor: theme.warningSoft }]}>
+            <Ionicons name="flame" size={18} color="#ea580c" />
+            <Text style={styles.rewardText}>{reward.currentStreakDays} günlük seri</Text>
+          </View>
+        ) : null}
+        {activityError && !reward ? (
+          <>
+            <Text style={styles.errorText}>{activityError}</Text>
+            <Pressable
+              style={[styles.primaryButton, styles.retrySaveButton, submittingActivity ? styles.buttonDisabled : null]}
+              onPress={onRetrySubmit}
+              disabled={submittingActivity}>
+              <Text style={styles.primaryButtonText}>
+                {submittingActivity ? 'Kaydediliyor...' : 'Aktiviteyi tekrar kaydet'}
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
+        <Pressable style={styles.completionBackButton} onPress={onReset}>
+          <Ionicons name="chevron-back" size={20} color="#ffffff" />
+          <Text style={styles.primaryButtonText}>Pratik sayfasına geri dön</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export function PracticeScreen({
   accessToken,
   isDarkMode = false,
@@ -386,45 +491,17 @@ export function PracticeScreen({
 
     if (isSessionFinished) {
       return (
-        <View style={styles.centerState}>
-          <View style={[styles.completionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <View style={styles.completionIcon}>
-              <Ionicons name="checkmark" size={44} color="#ffffff" />
-            </View>
-            <Text style={[styles.stateTitle, { color: theme.text }]}>Pratik tamamlandı</Text>
-            <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
-              {session.title} için {correctCount} / {session.questions.length} doğru yaptın.
-            </Text>
-            <View style={[styles.completionScoreBadge, { backgroundColor: theme.successSoft, borderColor: theme.success }]}>
-              <Text style={[styles.completionScoreText, { color: theme.success }]}>
-                {correctCount} doğru · {session.questions.length - correctCount} yanlış
-              </Text>
-            </View>
-            {reward ? (
-              <View style={[styles.rewardBadge, { backgroundColor: theme.warningSoft }]}>
-                <Ionicons name="flame" size={18} color="#ea580c" />
-                <Text style={styles.rewardText}>{reward.currentStreakDays} günlük seri</Text>
-              </View>
-            ) : null}
-            {activityError && !reward ? (
-              <>
-                <Text style={styles.errorText}>{activityError}</Text>
-                <Pressable
-                  style={[styles.primaryButton, styles.retrySaveButton, submittingActivity ? styles.buttonDisabled : null]}
-                  onPress={() => void submitPracticeActivity(session.questions.length, correctCount)}
-                  disabled={submittingActivity}>
-                  <Text style={styles.primaryButtonText}>
-                    {submittingActivity ? 'Kaydediliyor...' : 'Aktiviteyi tekrar kaydet'}
-                  </Text>
-                </Pressable>
-              </>
-            ) : null}
-            <Pressable style={styles.completionBackButton} onPress={resetPractice}>
-              <Ionicons name="chevron-back" size={20} color="#ffffff" />
-              <Text style={styles.primaryButtonText}>Pratik sayfasına geri dön</Text>
-            </Pressable>
-          </View>
-        </View>
+        <QuizCompletedView
+          title={session.title}
+          totalQuestions={session.questions.length}
+          correctCount={correctCount}
+          reward={reward}
+          activityError={activityError}
+          submittingActivity={submittingActivity}
+          theme={theme}
+          onRetrySubmit={() => void submitPracticeActivity(session.questions.length, correctCount)}
+          onReset={resetPractice}
+        />
       );
     }
 
@@ -475,33 +552,20 @@ export function PracticeScreen({
             {currentQuestion?.choices.map((choice) => {
               const isSelected = selectedChoiceId === choice.id;
               const isCorrect = currentQuestion.correctChoiceId === choice.id;
-
-              const choiceStyle = selectedChoiceId
-                ? isCorrect
-                  ? styles.choiceCardCorrect
-                  : isSelected
-                    ? styles.choiceCardWrong
-                    : styles.choiceCardDisabled
-                : styles.choiceCardDefault;
+              const hasSelection = Boolean(selectedChoiceId);
+              const choiceStyles = getChoiceCardStyles(hasSelection, isCorrect, isSelected, theme);
+              const isHighlightedChoice = hasSelection && (isCorrect || isSelected);
 
               return (
                 <Pressable
                   key={choice.id}
-                  style={[
-                    styles.choiceCard,
-                    choiceStyle,
-                    !selectedChoiceId
-                      ? { backgroundColor: theme.surface, borderColor: theme.border }
-                      : !isCorrect && !isSelected
-                        ? { backgroundColor: theme.surfaceAlt, borderColor: theme.border }
-                        : null,
-                  ]}
+                  style={[styles.choiceCard, ...choiceStyles]}
                   onPress={() => handleChoicePress(choice.id)}
-                  disabled={!!selectedChoiceId}>
+                  disabled={hasSelection}>
                   <Text
                     style={[
                       styles.choiceText,
-                      { color: selectedChoiceId && (isCorrect || isSelected) ? '#1f2937' : theme.text },
+                      { color: isHighlightedChoice ? '#1f2937' : theme.text },
                     ]}>
                     {choice.text}
                   </Text>
@@ -526,11 +590,11 @@ export function PracticeScreen({
                 onPress={() => void handleNextQuestion()}
                 disabled={submittingActivity}>
                 <Text style={styles.primaryButtonText}>
-                  {submittingActivity
-                    ? 'Kaydediliyor...'
-                    : questionIndex + 1 >= session.questions.length
-                      ? 'Sonucu gör'
-                      : 'Sıradaki soru'}
+                  {getNextQuestionButtonLabel(
+                    submittingActivity,
+                    questionIndex,
+                    session.questions.length
+                  )}
                 </Text>
               </Pressable>
             </View>
@@ -539,6 +603,8 @@ export function PracticeScreen({
       </View>
     );
   };
+
+  const defaultReadingQuotaColor = isDarkMode ? theme.accent : '#4338ca';
 
   return (
     <View style={styles.screen}>
@@ -643,16 +709,10 @@ export function PracticeScreen({
                       {
                         color: readingUsage?.isDailyLimitReached
                           ? '#d97706'
-                          : isDarkMode
-                            ? theme.accent
-                            : '#4338ca',
+                          : defaultReadingQuotaColor,
                       },
                     ]}>
-                    {readingUsage
-                      ? readingUsage.isDailyLimitReached
-                        ? `Bugünkü sınır doldu (${readingUsage.dailyUsedCount}/${readingUsage.dailyLimit}) · Premium`
-                        : `Bugünkü okuma: ${readingUsage.dailyUsedCount}/${readingUsage.dailyLimit}`
-                      : 'Günlük limit: 15 cümle'}
+                    {getReadingQuotaBadgeText(readingUsage)}
                   </Text>
                 </View>
                 <View

@@ -22,6 +22,173 @@ type WordChainScreenProps = {
   onGoToHistory?: (storyId?: string) => void;
 };
 
+function getWordChainButtonLabel(isGenerating: boolean, isLimitReached: boolean): string {
+  if (isGenerating) {
+    return 'Hazırlanıyor...';
+  }
+  return isLimitReached ? 'Bugünkü hak doldu' : 'Yeni hikâye hazırla';
+}
+
+type WordChainUsageCardProps = {
+  usedCount: number;
+  remainingCount: number;
+  isLimitReached: boolean;
+  theme: ReturnType<typeof getAppTheme>;
+};
+
+function WordChainUsageCard({
+  usedCount,
+  remainingCount,
+  isLimitReached,
+  theme,
+}: WordChainUsageCardProps) {
+  const accentColor = isLimitReached ? theme.warning : theme.accent;
+  const accentSoftBg = isLimitReached ? theme.warningSoft : theme.accentSoft;
+
+  return (
+    <View
+      style={[
+        styles.usageCard,
+        {
+          backgroundColor: theme.surfaceAlt,
+          borderColor: isLimitReached ? theme.warning : theme.border,
+        },
+      ]}>
+      <View style={styles.usageHeaderRow}>
+        <View style={styles.usageLabelRow}>
+          <View style={[styles.usageIconBadge, { backgroundColor: accentSoftBg }]}>
+            <Ionicons
+              name={isLimitReached ? 'lock-closed' : 'sparkles'}
+              size={15}
+              color={accentColor}
+            />
+          </View>
+          <Text style={[styles.usageLabel, { color: theme.text }]}>Günlük hikâye hakkı</Text>
+        </View>
+
+        <View style={[styles.usageBadge, { backgroundColor: accentSoftBg }]}>
+          <Text style={[styles.usageBadgeText, { color: accentColor }]}>
+            {isLimitReached ? 'Limit doldu' : `${remainingCount} hak kaldı`}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.usageBarRow}>
+        {Array.from({ length: WORD_CHAIN_DAILY_LIMIT }).map((_, index) => {
+          const isUsedSegment = index < usedCount;
+          return (
+            <View
+              key={index}
+              style={[
+                styles.usageSegment,
+                { backgroundColor: isUsedSegment ? accentColor : theme.border },
+              ]}
+            />
+          );
+        })}
+      </View>
+
+      <Text style={[styles.usageCaption, { color: theme.muted }]}>
+        Bugün {usedCount} / {WORD_CHAIN_DAILY_LIMIT} kullanım
+      </Text>
+    </View>
+  );
+}
+
+type WordChainReadyCardProps = {
+  isDarkMode: boolean;
+  theme: ReturnType<typeof getAppTheme>;
+  usedCount: number;
+  remainingCount: number;
+  isLimitReached: boolean;
+  isGenerating: boolean;
+  visibleError: string;
+  onCreatePress: () => void;
+  onGoToHistory?: (storyId?: string) => void;
+};
+
+function WordChainReadyCard({
+  isDarkMode,
+  theme,
+  usedCount,
+  remainingCount,
+  isLimitReached,
+  isGenerating,
+  visibleError,
+  onCreatePress,
+  onGoToHistory,
+}: WordChainReadyCardProps) {
+  const isActionDisabled = isGenerating || isLimitReached;
+
+  return (
+    <>
+      <View style={[styles.storyIcon, { backgroundColor: isDarkMode ? '#2e1065' : '#f5f3ff' }]}>
+        <Ionicons name="book" size={30} color={isDarkMode ? '#c4b5fd' : '#7c3aed'} />
+        <View style={styles.storyIconSparkle}>
+          <Ionicons name="sparkles" size={13} color="#ffffff" />
+        </View>
+      </View>
+      <Text style={[styles.stateTitle, { color: theme.text }]}>Yeni hikâye oluştur</Text>
+      <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
+        Öğrendiğin kelimelerden sana özel kısa bir İngilizce hikâye oluşturur.
+      </Text>
+
+      <WordChainUsageCard
+        usedCount={usedCount}
+        remainingCount={remainingCount}
+        isLimitReached={isLimitReached}
+        theme={theme}
+      />
+
+      {isGenerating ? (
+        <>
+          <View style={[styles.generatingBanner, { backgroundColor: theme.accentSoft }]}>
+            <Ionicons name="time-outline" size={16} color={theme.accent} />
+            <Text style={[styles.generatingBannerText, { color: theme.accent }]}>
+              Hikâyen hazırlanıyor, hazır olduğunda bildirim alacaksın.
+            </Text>
+          </View>
+          <Pressable
+            style={[
+              styles.secondaryButton,
+              { backgroundColor: theme.surface, borderColor: theme.accent },
+            ]}
+            onPress={() => onGoToHistory?.()}>
+            <Text style={[styles.secondaryButtonText, { color: theme.accent }]}>
+              Geçmiş hikâyelere dön
+            </Text>
+          </Pressable>
+        </>
+      ) : null}
+      {visibleError ? <Text style={styles.inlineError}>{visibleError}</Text> : null}
+
+      <Pressable
+        style={[
+          styles.primaryButton,
+          isActionDisabled ? styles.disabledButton : null,
+          isActionDisabled
+            ? { backgroundColor: theme.disabled, borderColor: theme.border }
+            : null,
+        ]}
+        onPress={onCreatePress}
+        disabled={isActionDisabled}>
+        <Ionicons
+          name={isGenerating ? 'hourglass-outline' : 'sparkles'}
+          size={18}
+          color={isActionDisabled ? theme.subtle : '#ffffff'}
+        />
+        <Text
+          style={[
+            styles.primaryButtonText,
+            isActionDisabled ? styles.disabledButtonText : null,
+          ]}>
+          {getWordChainButtonLabel(isGenerating, isLimitReached)}
+        </Text>
+      </Pressable>
+    </>
+  );
+}
+
 export function WordChainScreen({
   accessToken,
   userName,
@@ -110,141 +277,21 @@ export function WordChainScreen({
         <View style={[styles.stateCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           {loading ? (
             <>
-            <Text style={[styles.stateTitle, { color: theme.text }]}>Hikâye Oluştur hazırlanıyor...</Text>
-            <Text style={[styles.stateSubtitle, { color: theme.muted }]}>Kullanım bilgileri kontrol ediliyor.</Text>
+              <Text style={[styles.stateTitle, { color: theme.text }]}>Hikâye Oluştur hazırlanıyor...</Text>
+              <Text style={[styles.stateSubtitle, { color: theme.muted }]}>Kullanım bilgileri kontrol ediliyor.</Text>
             </>
           ) : (
-            <>
-            <View style={[styles.storyIcon, { backgroundColor: isDarkMode ? '#2e1065' : '#f5f3ff' }]}>
-              <Ionicons name="book" size={30} color={isDarkMode ? '#c4b5fd' : '#7c3aed'} />
-              <View style={styles.storyIconSparkle}>
-                <Ionicons name="sparkles" size={13} color="#ffffff" />
-              </View>
-            </View>
-            <Text style={[styles.stateTitle, { color: theme.text }]}>Yeni hikâye oluştur</Text>
-            <Text style={[styles.stateSubtitle, { color: theme.muted }]}>
-              Öğrendiğin kelimelerden sana özel kısa bir İngilizce hikâye oluşturur.
-            </Text>
-
-            <View
-              style={[
-                styles.usageCard,
-                {
-                  backgroundColor: theme.surfaceAlt,
-                  borderColor: isLimitReached ? theme.warning : theme.border,
-                },
-              ]}>
-              <View style={styles.usageHeaderRow}>
-                <View style={styles.usageLabelRow}>
-                  <View
-                    style={[
-                      styles.usageIconBadge,
-                      {
-                        backgroundColor: isLimitReached ? theme.warningSoft : theme.accentSoft,
-                      },
-                    ]}>
-                    <Ionicons
-                      name={isLimitReached ? 'lock-closed' : 'sparkles'}
-                      size={15}
-                      color={isLimitReached ? theme.warning : theme.accent}
-                    />
-                  </View>
-                  <Text style={[styles.usageLabel, { color: theme.text }]}>
-                    Günlük hikâye hakkı
-                  </Text>
-                </View>
-
-                <View
-                  style={[
-                    styles.usageBadge,
-                    {
-                      backgroundColor: isLimitReached ? theme.warningSoft : theme.accentSoft,
-                    },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.usageBadgeText,
-                      { color: isLimitReached ? theme.warning : theme.accent },
-                    ]}>
-                    {isLimitReached ? 'Limit doldu' : `${remainingCount} hak kaldı`}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.usageBarRow}>
-                {Array.from({ length: WORD_CHAIN_DAILY_LIMIT }).map((_, index) => {
-                  const isUsedSegment = index < usedCount;
-                  return (
-                    <View
-                      key={index}
-                      style={[
-                        styles.usageSegment,
-                        {
-                          backgroundColor: isUsedSegment
-                            ? isLimitReached
-                              ? theme.warning
-                              : theme.accent
-                            : theme.border,
-                        },
-                      ]}
-                    />
-                  );
-                })}
-              </View>
-
-              <Text style={[styles.usageCaption, { color: theme.muted }]}>
-                Bugün {usedCount} / {WORD_CHAIN_DAILY_LIMIT} kullanım
-              </Text>
-            </View>
-
-            {isGenerating ? (
-              <>
-                <View style={[styles.generatingBanner, { backgroundColor: theme.accentSoft }]}>
-                  <Ionicons name="time-outline" size={16} color={theme.accent} />
-                  <Text style={[styles.generatingBannerText, { color: theme.accent }]}>
-                    Hikâyen hazırlanıyor, hazır olduğunda bildirim alacaksın.
-                  </Text>
-                </View>
-                <Pressable
-                  style={[
-                    styles.secondaryButton,
-                    { backgroundColor: theme.surface, borderColor: theme.accent },
-                  ]}
-                  onPress={() => onGoToHistory?.()}>
-                  <Text style={[styles.secondaryButtonText, { color: theme.accent }]}>Geçmiş hikâyelere dön</Text>
-                </Pressable>
-              </>
-            ) : null}
-            {visibleError ? <Text style={styles.inlineError}>{visibleError}</Text> : null}
-
-            <Pressable
-              style={[
-                styles.primaryButton,
-                isGenerating || isLimitReached ? styles.disabledButton : null,
-                isGenerating || isLimitReached
-                  ? { backgroundColor: theme.disabled, borderColor: theme.border }
-                  : null,
-              ]}
-              onPress={handleCreatePress}
-              disabled={isGenerating || isLimitReached}>
-              <Ionicons
-                name={isGenerating ? 'hourglass-outline' : 'sparkles'}
-                size={18}
-                color={isGenerating || isLimitReached ? theme.subtle : '#ffffff'}
-              />
-              <Text
-                style={[
-                  styles.primaryButtonText,
-                  isGenerating || isLimitReached ? styles.disabledButtonText : null,
-                ]}>
-                {isGenerating
-                  ? 'Hazırlanıyor...'
-                  : isLimitReached
-                    ? 'Bugünkü hak doldu'
-                    : 'Yeni hikâye hazırla'}
-              </Text>
-            </Pressable>
-            </>
+            <WordChainReadyCard
+              isDarkMode={isDarkMode}
+              theme={theme}
+              usedCount={usedCount}
+              remainingCount={remainingCount}
+              isLimitReached={isLimitReached}
+              isGenerating={isGenerating}
+              visibleError={visibleError}
+              onCreatePress={handleCreatePress}
+              onGoToHistory={onGoToHistory}
+            />
           )}
         </View>
       </View>

@@ -31,6 +31,120 @@ type RegisterScreenProps = {
 
 type RegisterField = 'userName' | 'email' | 'password' | 'confirmPassword';
 
+function isValidEmailAddress(value: string): boolean {
+  if (!value || /\s/.test(value)) {
+    return false;
+  }
+
+  const parts = value.split('@');
+  if (parts.length !== 2) {
+    return false;
+  }
+
+  const [localPart, domainPart] = parts;
+  if (!localPart || !domainPart) {
+    return false;
+  }
+
+  const dotIndex = domainPart.indexOf('.');
+  return dotIndex > 0 && dotIndex < domainPart.length - 1;
+}
+
+function validateRegisterForm(
+  normalizedUserName: string,
+  normalizedEmail: string,
+  password: string,
+  confirmPassword: string
+): string | null {
+  if (!normalizedUserName || !normalizedEmail || !password) {
+    return 'Kullanıcı adı, e-posta ve şifre gerekli.';
+  }
+  if (normalizedUserName.length < 3 || normalizedUserName.length > 80) {
+    return 'Kullanıcı adı 3 ile 80 karakter arasında olmalıdır.';
+  }
+  if (!isValidEmailAddress(normalizedEmail)) {
+    return 'Geçerli bir e-posta adresi girin.';
+  }
+  if (!isPasswordValid(password)) {
+    return PASSWORD_REQUIREMENTS_ERROR;
+  }
+  if (password !== confirmPassword) {
+    return 'Şifreler birbiriyle aynı olmalıdır.';
+  }
+  return null;
+}
+
+type RegisterPasswordFieldProps = {
+  label: string;
+  value: string;
+  placeholder: string;
+  isFocused: boolean;
+  isVisible: boolean;
+  toggleShowLabel: string;
+  toggleHideLabel: string;
+  returnKeyType: 'next' | 'done';
+  onChangeText: (value: string) => void;
+  onToggleVisibility: () => void;
+  onFocus: () => void;
+  onBlur: () => void;
+  onSubmitEditing?: () => void;
+  footer?: React.ReactNode;
+};
+
+function RegisterPasswordField({
+  label,
+  value,
+  placeholder,
+  isFocused,
+  isVisible,
+  toggleShowLabel,
+  toggleHideLabel,
+  returnKeyType,
+  onChangeText,
+  onToggleVisibility,
+  onFocus,
+  onBlur,
+  onSubmitEditing,
+  footer,
+}: RegisterPasswordFieldProps) {
+  return (
+    <View style={styles.fieldGroup}>
+      <Text style={[styles.fieldLabel, isFocused ? styles.fieldLabelFocused : null]}>{label}</Text>
+      <View style={[styles.underlineRow, isFocused ? styles.underlineRowFocused : null]}>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor="#94a3b8"
+          secureTextEntry={!isVisible}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType={returnKeyType}
+          onSubmitEditing={onSubmitEditing}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          style={styles.textInput}
+        />
+        {value.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isVisible ? toggleHideLabel : toggleShowLabel}
+            onPress={onToggleVisibility}
+            style={styles.eyeButton}
+            hitSlop={8}>
+            <Ionicons
+              name={isVisible ? 'eye-off-outline' : 'eye-outline'}
+              size={19}
+              color="#64748b"
+            />
+          </Pressable>
+        ) : null}
+      </View>
+      {footer}
+    </View>
+  );
+}
+
 export function RegisterScreen({ onNavigate, onRegisterSuccess }: RegisterScreenProps) {
   const [userName, setUserName] = useState('');
   const [email, setEmail] = useState('');
@@ -48,32 +162,14 @@ export function RegisterScreen({ onNavigate, onRegisterSuccess }: RegisterScreen
     const normalizedUserName = userName.trim();
     const normalizedEmail = email.trim();
 
-    if (!normalizedUserName || !normalizedEmail || !password) {
-      setError('Kullanıcı adı, e-posta ve şifre gerekli.');
-      setSuccess('');
-      return;
-    }
-
-    if (normalizedUserName.length < 3 || normalizedUserName.length > 80) {
-      setError('Kullanıcı adı 3 ile 80 karakter arasında olmalıdır.');
-      setSuccess('');
-      return;
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setError('Geçerli bir e-posta adresi girin.');
-      setSuccess('');
-      return;
-    }
-
-    if (!isPasswordValid(password)) {
-      setError(PASSWORD_REQUIREMENTS_ERROR);
-      setSuccess('');
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError('Şifreler birbiriyle aynı olmalıdır.');
+    const validationError = validateRegisterForm(
+      normalizedUserName,
+      normalizedEmail,
+      password,
+      confirmPassword
+    );
+    if (validationError) {
+      setError(validationError);
       setSuccess('');
       return;
     }
@@ -99,14 +195,10 @@ export function RegisterScreen({ onNavigate, onRegisterSuccess }: RegisterScreen
     }
   };
 
-  const maskedTitleCount =
-    focusedField === 'confirmPassword'
-      ? showConfirmPassword
-        ? 0
-        : confirmPassword.length
-      : showPassword
-        ? 0
-        : password.length;
+  let maskedTitleCount = showPassword ? 0 : password.length;
+  if (focusedField === 'confirmPassword') {
+    maskedTitleCount = showConfirmPassword ? 0 : confirmPassword.length;
+  }
 
   return (
     <>
@@ -177,101 +269,41 @@ export function RegisterScreen({ onNavigate, onRegisterSuccess }: RegisterScreen
           </View>
         </View>
 
-        <View style={styles.fieldGroup}>
-          <Text
-            style={[
-              styles.fieldLabel,
-              focusedField === 'password' ? styles.fieldLabelFocused : null,
-            ]}>
-            Şifre
-          </Text>
-          <View
-            style={[
-              styles.underlineRow,
-              focusedField === 'password' ? styles.underlineRowFocused : null,
-            ]}>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Bir şifre oluştur"
-              placeholderTextColor="#94a3b8"
-              secureTextEntry={!showPassword}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="next"
-              onFocus={() => setFocusedField('password')}
-              onBlur={() =>
-                setFocusedField((current) => (current === 'password' ? null : current))
-              }
-              style={styles.textInput}
-            />
-            {password.length > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
-                onPress={() => setShowPassword((current) => !current)}
-                style={styles.eyeButton}
-                hitSlop={8}>
-                <Ionicons
-                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                  size={19}
-                  color="#64748b"
-                />
-              </Pressable>
-            ) : null}
-          </View>
-          <PasswordRequirements password={password} />
-        </View>
+        <RegisterPasswordField
+          label="Şifre"
+          value={password}
+          placeholder="Bir şifre oluştur"
+          isFocused={focusedField === 'password'}
+          isVisible={showPassword}
+          toggleShowLabel="Şifreyi göster"
+          toggleHideLabel="Şifreyi gizle"
+          returnKeyType="next"
+          onChangeText={setPassword}
+          onToggleVisibility={() => setShowPassword((current) => !current)}
+          onFocus={() => setFocusedField('password')}
+          onBlur={() => setFocusedField((current) => (current === 'password' ? null : current))}
+          footer={<PasswordRequirements password={password} />}
+        />
 
-        <View style={styles.fieldGroup}>
-          <Text
-            style={[
-              styles.fieldLabel,
-              focusedField === 'confirmPassword' ? styles.fieldLabelFocused : null,
-            ]}>
-            Şifre tekrar
-          </Text>
-          <View
-            style={[
-              styles.underlineRow,
-              focusedField === 'confirmPassword' ? styles.underlineRowFocused : null,
-            ]}>
-            <TextInput
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              placeholder="Şifreni tekrar gir"
-              placeholderTextColor="#94a3b8"
-              secureTextEntry={!showConfirmPassword}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="done"
-              onSubmitEditing={() => {
-                void handleRegister();
-              }}
-              onFocus={() => setFocusedField('confirmPassword')}
-              onBlur={() =>
-                setFocusedField((current) => (current === 'confirmPassword' ? null : current))
-              }
-              style={styles.textInput}
-            />
-            {confirmPassword.length > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  showConfirmPassword ? 'Şifre tekrarını gizle' : 'Şifre tekrarını göster'
-                }
-                onPress={() => setShowConfirmPassword((current) => !current)}
-                style={styles.eyeButton}
-                hitSlop={8}>
-                <Ionicons
-                  name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
-                  size={19}
-                  color="#64748b"
-                />
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
+        <RegisterPasswordField
+          label="Şifre tekrar"
+          value={confirmPassword}
+          placeholder="Şifreni tekrar gir"
+          isFocused={focusedField === 'confirmPassword'}
+          isVisible={showConfirmPassword}
+          toggleShowLabel="Şifre tekrarını göster"
+          toggleHideLabel="Şifre tekrarını gizle"
+          returnKeyType="done"
+          onChangeText={setConfirmPassword}
+          onToggleVisibility={() => setShowConfirmPassword((current) => !current)}
+          onFocus={() => setFocusedField('confirmPassword')}
+          onBlur={() =>
+            setFocusedField((current) => (current === 'confirmPassword' ? null : current))
+          }
+          onSubmitEditing={() => {
+            void handleRegister();
+          }}
+        />
 
         <Pressable
           accessibilityRole="button"

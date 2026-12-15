@@ -210,16 +210,20 @@ export default function AuthHomeScreen() {
     );
   }
 
-  return (
-    <AuthShell transitionKey={mode}>
-      {mode === 'register' ? (
+  const renderAuthContent = () => {
+    if (mode === 'register') {
+      return (
         <RegisterScreen
           onNavigate={handleNavigate}
           onRegisterSuccess={(payload) => {
             void handleAuthenticated(payload, { requiresOnboarding: true });
           }}
         />
-      ) : mode === 'forgot-password' ? (
+      );
+    }
+
+    if (mode === 'forgot-password') {
+      return (
         <ForgotPasswordScreen
           onNavigate={handleNavigate}
           onRecoveryIdentifierResolved={(value, expiresInSeconds) => {
@@ -227,22 +231,30 @@ export default function AuthHomeScreen() {
             setResetDeadline(Date.now() + expiresInSeconds * 1000);
           }}
         />
-      ) : mode === 'reset-password' ? (
+      );
+    }
+
+    if (mode === 'reset-password') {
+      return (
         <ResetPasswordScreen
           onNavigate={handleNavigate}
           nameOrEmail={recoveryIdentifier}
           resetDeadline={resetDeadline}
         />
-      ) : (
-        <LoginScreen
-          onNavigate={handleNavigate}
-          onLoginSuccess={(payload) => {
-            void handleAuthenticated(payload);
-          }}
-        />
-      )}
-    </AuthShell>
-  );
+      );
+    }
+
+    return (
+      <LoginScreen
+        onNavigate={handleNavigate}
+        onLoginSuccess={(payload) => {
+          void handleAuthenticated(payload);
+        }}
+      />
+    );
+  };
+
+  return <AuthShell transitionKey={mode}>{renderAuthContent()}</AuthShell>;
 }
 
 const styles = StyleSheet.create({

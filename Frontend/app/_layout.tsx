@@ -22,19 +22,16 @@ export default function RootLayout() {
   }, []);
 
   const handleExitBackPress = useCallback(() => {
-    if (isLaunchSplashVisible) {
-      return true;
+    if (!isLaunchSplashVisible) {
+      const now = Date.now();
+      if (now - lastBackPressTimeRef.current <= EXIT_BACK_PRESS_INTERVAL_MS) {
+        BackHandler.exitApp();
+      } else {
+        lastBackPressTimeRef.current = now;
+        ToastAndroid.show('Çıkmak için geri tuşuna 2 kere basın.', ToastAndroid.SHORT);
+      }
     }
 
-    const now = Date.now();
-
-    if (now - lastBackPressTimeRef.current <= EXIT_BACK_PRESS_INTERVAL_MS) {
-      BackHandler.exitApp();
-      return true;
-    }
-
-    lastBackPressTimeRef.current = now;
-    ToastAndroid.show('Çıkmak için geri tuşuna 2 kere basın.', ToastAndroid.SHORT);
     return true;
   }, [isLaunchSplashVisible]);
 

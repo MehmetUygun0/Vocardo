@@ -14,6 +14,36 @@ function normalizeLanguage(language: string): string {
   return language.trim().replace(/_/g, '-').toLowerCase();
 }
 
+function scoreLanguageMatch(voiceLang: string, target: string, targetBase: string): number {
+  if (voiceLang === target) {
+    return 100;
+  }
+  if (targetBase === 'en' && voiceLang === 'en-us') {
+    return 80;
+  }
+  if (targetBase === 'en' && voiceLang === 'en-gb') {
+    return 60;
+  }
+  return 40;
+}
+
+function scoreVoiceKeywords(label: string): number {
+  let score = 0;
+  for (const keyword of PREFERRED_VOICE_KEYWORDS) {
+    if (label.includes(keyword)) {
+      score += keyword === 'natural' || keyword === 'neural' ? 25 : 15;
+    }
+  }
+  // Prefer local Android TTS voices over network-only ones when quality is equal
+  // to avoid playback delay or offline failures.
+  if (label.includes('-local')) {
+    score += 5;
+  } else if (label.includes('-network')) {
+    score -= 5;
+  }
+  return score;
+}
+
 function scoreVoice(voice: Speech.Voice, targetLanguage: string): number {
   const voiceLang = normalizeLanguage(voice.language);
   const target = normalizeLanguage(targetLanguage);
@@ -23,39 +53,13 @@ function scoreVoice(voice: Speech.Voice, targetLanguage: string): number {
     return -1;
   }
 
-  let score = 0;
-
-  if (voiceLang === target) {
-    score += 100;
-  } else if (targetBase === 'en' && voiceLang === 'en-us') {
-    score += 80;
-  } else if (targetBase === 'en' && voiceLang === 'en-gb') {
-    score += 60;
-  } else {
-    score += 40;
-  }
-
+  let score = scoreLanguageMatch(voiceLang, target, targetBase);
   if (voice.quality === Speech.VoiceQuality.Enhanced) {
     score += 50;
   }
 
   const label = `${voice.name} ${voice.identifier}`.toLowerCase();
-
-  for (const keyword of PREFERRED_VOICE_KEYWORDS) {
-    if (label.includes(keyword)) {
-      score += keyword === 'natural' || keyword === 'neural' ? 25 : 15;
-    }
-  }
-
-  // Prefer local Android TTS voices over network-only ones when quality is equal
-  // to avoid playback delay or offline failures.
-  if (label.includes('-local')) {
-    score += 5;
-  } else if (label.includes('-network')) {
-    score -= 5;
-  }
-
-  return score;
+  return score + scoreVoiceKeywords(label);
 }
 
 async function fetchAvailableVoices(): Promise<Speech.Voice[]> {
